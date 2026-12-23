@@ -208,7 +208,7 @@ def loop_verifier():
                  f'<rect x="420" y="{y + 12}" width="560" height="18" rx="9" fill="#171b2b"/>'
                  f'<rect x="420" y="{y + 12}" width="{560 * v}" height="18" rx="9" fill="{c}" class="g" style="animation-delay:{i * 1.2}s"/>'
                  f'<text x="1000" y="{y + 26}" fill="{c}" font-size="14" style="{FONT}">{v:.2f} {note}</text>')
-    body += f'<text x="420" y="325" fill="#8c93ad" font-size="13" style="{SANS}">100 distinct layers → up to 110 layer-passes on hard tokens (120 in Centurion-X)</text>'
+    body += f'<text x="420" y="325" fill="#8c93ad" font-size="13" style="{SANS}">illustrative values · 100 distinct layers → up to 110 layer-passes on hard tokens (120 in Centurion-X)</text>'
     style = (f".arc{{stroke-dasharray:{6.283 * R:.0f};animation:a 2.5s linear infinite}}@keyframes a{{from{{stroke-dashoffset:{6.283 * R:.0f}}}to{{stroke-dashoffset:0}}}}"
              ".g{transform-box:fill-box;transform-origin:left;animation:g 5s cubic-bezier(.2,.8,.2,1) infinite}@keyframes g{0%{transform:scaleX(0)}20%,90%{transform:scaleX(1)}100%{transform:scaleX(0)}}")
     return svg(w, h, body, style)

@@ -84,19 +84,26 @@ def wsd(step, total, warmup, decay_frac=0.2):
 # ----------------------------------------------------------------------
 
 def train(preset="centurion-100-tiny", steps=600, batch=16, seq=128, lr=3e-3, muon_lr=0.02,
-          out="checkpoints", seed=0, log_every=25, ckpt_every=500, threads=None, quiet=False):
+          out="checkpoints", seed=0, log_every=25, ckpt_every=500, threads=None, quiet=False, resume=None):
     torch.manual_seed(seed)
     random.seed(seed)
     if threads:
         torch.set_num_threads(threads)
-    cfg = get_config(preset)
-    model = CenturionModel(cfg)
+    if resume:
+        model = load(resume)
+        model.train()
+        cfg = model.cfg
+    else:
+        cfg = get_config(preset)
+        model = CenturionModel(cfg)
     tok = ByteTokenizer()
     data = torch.tensor(tok.encode(load_corpus()), dtype=torch.long)
     muon_p, adam_p = split_params(model)
     opt_m = Muon(muon_p, lr=muon_lr)
     opt_a = torch.optim.AdamW(adam_p, lr=lr, betas=(0.9, 0.95), weight_decay=0.0)
     warmup = max(1, min(2000, steps // 10))
+    if resume:
+        lr, muon_lr = lr * 0.3, muon_lr * 0.3   # gentle continued training
     os.makedirs(out, exist_ok=True)
 
     ema, history = None, []

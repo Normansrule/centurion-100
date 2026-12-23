@@ -2,6 +2,7 @@
 
 L = 1.00 * CE(final)
   + 0.10 * CE(tap1) + 0.20 * CE(tap2) + 0.30 * CE(tap3)
+  (+ 0.05 * BCE(tap confidence) per tap: the spec's confidence heads need a target)
   + 0.10 * CE(mtp_t+2) + 0.10 * CE(mtp_t+3)
   + 0.05 * BCE(verifier)
   + 0.01 * ponder_cost
@@ -39,6 +40,11 @@ def centurion_loss(out: CenturionOutput, targets: torch.Tensor, cfg: CenturionCo
         ce = _ce(tl, targets)
         terms[f"tap{k + 1}"] = ce
         total = total + w * ce
+        # confidence head learns "is this tap's top guess right?" (drives early exit)
+        right = (tl.argmax(-1) == targets).float()
+        conf = F.binary_cross_entropy(out.tap_conf[k].clamp(1e-6, 1 - 1e-6), right)
+        terms[f"tap{k + 1}_conf"] = conf
+        total = total + cfg.verifier_loss_weight * conf
         if cfg.tap_self_distill:
             # Centurion-X: taps also imitate the final layer (teacher is detached)
             kl = F.kl_div(tl.log_softmax(-1), out.logits.detach().log_softmax(-1),

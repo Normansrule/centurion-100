@@ -66,7 +66,7 @@ def cmd_info(a):
 
 def cmd_train(a):
     from .train import train
-    train(preset=a.preset, steps=a.steps, batch=a.batch, seq=a.seq, out=a.out)
+    train(preset=a.preset, steps=a.steps, batch=a.batch, seq=a.seq, out=a.out, resume=a.resume)
 
 
 def _model(path):
@@ -130,7 +130,8 @@ def main(argv=None):
     s = sub.add_parser("info"); s.add_argument("--preset", default="centurion-100", choices=sorted(PRESETS)); s.set_defaults(f=cmd_info)
     s = sub.add_parser("train"); s.add_argument("--preset", default="centurion-100-tiny", choices=sorted(PRESETS))
     s.add_argument("--steps", type=int, default=600); s.add_argument("--batch", type=int, default=16)
-    s.add_argument("--seq", type=int, default=96); s.add_argument("--out", default="checkpoints"); s.set_defaults(f=cmd_train)
+    s.add_argument("--seq", type=int, default=96); s.add_argument("--out", default="checkpoints")
+    s.add_argument("--resume", default=None, help="continue training from a checkpoint"); s.set_defaults(f=cmd_train)
     for name, fn in (("lens", cmd_lens), ("report", cmd_report), ("generate", cmd_generate),
                      ("speculate", cmd_speculate), ("ablate", cmd_ablate)):
         s = sub.add_parser(name); s.add_argument("ckpt"); s.add_argument("text")

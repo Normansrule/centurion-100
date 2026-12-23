@@ -473,8 +473,9 @@ class CenturionModel(nn.Module):
             if l in cfg.tap_layers and loop_pass == 0:
                 k = cfg.tap_layers.index(l)
                 ht = self._readout(H)[:, R:]
-                tl = self.head(ht, self.tap_norms[k])
-                c = torch.sigmoid(self.tap_conf[k](ht).float()).squeeze(-1)
+                hn = self.tap_norms[k](ht)
+                tl = self.lm_head(hn).float()
+                c = torch.sigmoid(self.tap_conf[k](hn).float()).squeeze(-1)   # confidence reads the normed stream
                 out.tap_logits.append(tl)
                 out.tap_conf.append(c)
                 drafts[k] = (tl.softmax(-1).detach() if not self.training else tl.softmax(-1), c)

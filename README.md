@@ -131,7 +131,7 @@ print(generate(model, "count: 7 8 9 ")["steps"][:5])   # which tap produced each
 | Sigmoid router, aux-loss-free bias balancing, sequence balance loss, router z-loss | `MoE.forward`, `MoE.update_bias` |
 | 64 memory registers prepended, dropped before every head | `CenturionModel.registers` |
 | Pre-norm RMSNorm (FP32), depth-scaled init 0.02/√(2·100) | `RMSNorm`, `depth_scaled_init` |
-| Taps at 25/50/75, per-tap RMSNorm, shared output head, confidence heads | `tap_norms`, `tap_conf` |
+| Taps at 25/50/75, per-tap RMSNorm, shared output head, confidence heads (trained with BCE on "is this tap right?") | `tap_norms`, `tap_conf` |
 | Draft-and-correct at 26/51/76, top-16 soft draft, gate init ≈ 0 | `corr_proj`, `corr_gate` |
 | Loop block 56–65, halting head, pass embedding, random passes in training | `forward` loop logic |
 | Verifier at L90 (BCE target "final top token ≠ truth") | `verifier`, `centurion_loss` |
