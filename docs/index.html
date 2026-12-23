@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centurion-100 · a 100-layer transformer you can watch think</title>
+<meta name="description" content="Centurion-100 is an educational 100-layer Mixture-of-Experts transformer with middle outputs, draft-and-correct layers, a loop block and a verifier. Explore it layer by layer.">
+<meta property="og:title" content="Centurion-100 · a 100-layer transformer you can watch think">
+<meta property="og:description" content="Taps, logit lens, draft-and-correct, MoE routing, adaptive loops and a verifier, animated with real traces.">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<nav class="top">
+  <a class="brand" href="#top"><img src="assets/logo.svg" alt="" width="26" height="26"> Centurion-100</a>
+  <div class="links">
+    <a href="#anatomy-s">Block</a><a href="#map">Layer map</a><a href="#lens">Logit lens</a><a href="#taps">Taps</a>
+    <a href="#correct">Correction</a><a href="#moe">Experts</a><a href="#loop">Loop</a><a href="#calc">Calculator</a>
+    <a href="#x">Centurion-X</a><a href="#download">Download</a>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<header class="hero" id="top">
+  <canvas id="heroCanvas"></canvas>
+  <div class="wrap">
+    <div class="eyebrow">Educational large language model</div>
+    <h1>Centurion-100</h1>
+    <p class="lead">A 100-layer sparse Mixture-of-Experts transformer built so you can <b>look inside</b>. It gives a guess partway up, corrects its own drafts, thinks twice on hard tokens, and warns you when it's probably wrong.</p>
+    <div class="stats">
+      <div class="stat"><b data-count="100">0</b><span>distinct layers</span></div>
+      <div class="stat"><b data-count="567" data-suffix="B">0</b><span>total parameters</span></div>
+      <div class="stat"><b data-count="53" data-suffix="B">0</b><span>active per token</span></div>
+      <div class="stat"><b data-count="262" data-suffix="k">0</b><span>context tokens</span></div>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="#download">⬇ Download the app</a>
+      <a class="btn" href="#lens">▶ Watch it think</a>
+      <a class="btn" href="https://github.com/Normansrule/centurion-100">★ GitHub</a>
+    </div>
+  </div>
+  <div class="scroll-hint">scroll ↓</div>
+</header>
+
+<!-- ================= ANATOMY ================= -->
+<section class="s" id="anatomy-s">
+  <div class="wrap">
+    <div class="kicker k-g">01 · One block, repeated 100 times</div>
+    <h2 class="reveal">The anatomy of a layer</h2>
+    <p class="intro reveal">Every layer reads the <b>residual stream</b>, a 7,168-number running summary of each token, and <i>adds</i> to it. Nothing is overwritten. That's why you can read the stream at any depth and get a sensible guess. Click a step to follow a token through.</p>
+    <div class="grid2 reveal">
+      <div class="panel" id="anatomy">
+        <svg viewBox="0 0 520 560" aria-label="Transformer block diagram">
+          <defs>
+            <linearGradient id="gStream" gradientUnits="userSpaceOnUse" x1="0" y1="540" x2="0" y2="20"><stop offset="0" stop-color="#ffb547"/><stop offset="1" stop-color="#4ef0a0"/></linearGradient>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8c93ad"/></marker>
+          </defs>
+          <!-- residual stream -->
+          <g class="part" data-part="stream">
+            <path id="streamPath" d="M120 540 L120 20" stroke="url(#gStream)" stroke-width="10" stroke-linecap="round" opacity=".35"/>
+            <path d="M120 540 L120 20" stroke="url(#gStream)" stroke-width="3" class="flow" fill="none"/>
+            <text x="92" y="550" fill="#8c93ad" font-size="13" text-anchor="end" font-family="monospace">h_in</text>
+            <text x="92" y="30" fill="#8c93ad" font-size="13" text-anchor="end" font-family="monospace">h_out</text>
+            <text x="60" y="290" fill="#f5d48a" font-size="12" transform="rotate(-90 60 290)" text-anchor="middle">residual stream · 7168 wide</text>
+          </g>
+          <!-- attention branch -->
+          <g class="part" data-part="norm1">
+            <path d="M120 480 L200 480" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow" fill="none"/>
+            <rect x="205" y="460" width="110" height="40" rx="10" fill="#171b2b" stroke="#3a4160"/>
+            <text x="260" y="485" fill="#e9ecf5" font-size="14" text-anchor="middle">RMSNorm</text>
+          </g>
+          <g class="part" data-part="attn">
+            <path d="M260 460 L260 420" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+            <rect x="190" y="350" width="140" height="66" rx="12" fill="rgba(63,211,255,.12)" stroke="#3fd3ff"/>
+            <text x="260" y="378" fill="#3fd3ff" font-size="15" text-anchor="middle" font-weight="700">Attention</text>
+            <text x="260" y="399" fill="#8c93ad" font-size="11" text-anchor="middle">QK-Norm · GQA 56q / 8kv</text>
+            <text x="345" y="368" fill="#8c93ad" font-size="11">sliding · global</text>
+            <text x="345" y="384" fill="#8c93ad" font-size="11">or DeltaNet</text>
+          </g>
+          <g class="part" data-part="gate">
+            <path d="M260 350 L260 318" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+            <circle cx="260" cy="300" r="16" fill="#171b2b" stroke="#f5d48a"/>
+            <text x="260" y="305" fill="#f5d48a" font-size="13" text-anchor="middle">σ</text>
+            <text x="285" y="305" fill="#8c93ad" font-size="11">gate</text>
+            <path d="M244 300 L136 300" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+          </g>
+          <g class="part" data-part="add">
+            <circle cx="120" cy="300" r="15" fill="#07080d" stroke="#f5d48a" stroke-width="2"/>
+            <text x="120" y="306" fill="#f5d48a" font-size="18" text-anchor="middle">+</text>
+            <circle cx="120" cy="140" r="15" fill="#07080d" stroke="#f5d48a" stroke-width="2"/>
+            <text x="120" y="146" fill="#f5d48a" font-size="18" text-anchor="middle">+</text>
+            <text x="92" y="275" fill="#8c93ad" font-size="12" text-anchor="end" font-family="monospace">h_mid</text>
+          </g>
+          <!-- ffn branch -->
+          <g class="part" data-part="norm2">
+            <path d="M120 250 L200 250" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+            <rect x="205" y="230" width="110" height="40" rx="10" fill="#171b2b" stroke="#3a4160"/>
+            <text x="260" y="255" fill="#e9ecf5" font-size="14" text-anchor="middle">RMSNorm</text>
+          </g>
+          <g class="part" data-part="ffn">
+            <path d="M260 230 L260 200" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+            <rect x="180" y="120" width="160" height="76" rx="12" fill="rgba(199,125,255,.12)" stroke="#c77dff"/>
+            <text x="260" y="148" fill="#c77dff" font-size="15" text-anchor="middle" font-weight="700">Mixture of Experts</text>
+            <text x="260" y="168" fill="#8c93ad" font-size="11" text-anchor="middle">router picks 8 of 128 + 1 shared</text>
+            <g id="miniExperts"></g>
+            <path d="M180 140 L136 140" stroke="#8c93ad" stroke-width="2" marker-end="url(#arr)" class="flow"/>
+          </g>
+          <circle r="7" fill="#fff" id="tokenDot">
+            <animateMotion dur="5s" repeatCount="indefinite" path="M120 540 L120 480 L260 480 L260 300 L120 300 L120 250 L260 250 L260 140 L120 140 L120 20"/>
+          </circle>
+        </svg>
+      </div>
+      <div class="steps" id="anatSteps">
+        <div class="step" data-part="stream"><b>1 · The residual stream</b><span>A highway of 7,168 numbers per token. Each layer reads it and adds a correction. Pre-norm keeps the highway clean.</span></div>
+        <div class="step" data-part="norm1"><b>2 · RMSNorm</b><span>Rescales the vector to unit root-mean-square before attention, computed in FP32, so no single layer sees huge inputs.</span></div>
+        <div class="step" data-part="attn"><b>3 · Attention (3 kinds)</b><span>60 layers use a 4,096-token sliding window, 20 see the whole 262k context, and 20 are gated DeltaNet with a fixed 128×128 memory per head. QK-Norm stops logits blowing up.</span></div>
+        <div class="step" data-part="gate"><b>4 · Output gate</b><span>A sigmoid per head lets each head say "I have nothing useful here" instead of dumping noise into the stream.</span></div>
+        <div class="step" data-part="add"><b>5 · Add, don't replace</b><span>Outputs are added back. Output projections start tiny (0.02 / √200) so 100 additions don't explode at initialisation.</span></div>
+        <div class="step" data-part="ffn"><b>6 · Mixture of Experts</b><span>A router scores 128 small SwiGLU experts and sends each token to its best 8, plus 1 shared expert. 551B parameters exist; only ~39B of them run per token.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LAYER MAP ================= -->
+<section class="s" id="map">
+  <div class="wrap">
+    <div class="kicker k-a">02 · Four stages of 25</div>
+    <h2 class="reveal">The layer map</h2>
+    <p class="intro reveal">Layers repeat a 5-step rhythm: <b>sliding, sliding, linear, sliding, global</b>. Special layers sit at the stage boundaries: a <b>tap</b> reads out a guess, the next layer <b>corrects</b> it. Hover or tap any layer.</p>
+    <div class="chips reveal" id="mapToggle">
+      <span class="chip on" data-v="0">Centurion-100</span><span class="chip" data-v="1">Centurion-X</span>
+      <span class="chip" data-f="sliding">sliding only</span><span class="chip" data-f="global">global only</span><span class="chip" data-f="linear">linear only</span><span class="chip" data-f="tags">special layers</span>
+    </div>
+    <div class="panel reveal">
+      <div class="stage-labels">
+        <div class="k-a">A · Perception · L1–25</div><div class="k-b">B · Composition · L26–50</div>
+        <div class="k-c">C · Reasoning · L51–75</div><div class="k-d">D · Expression · L76–100</div>
+      </div>
+      <div class="layermap" id="layermap"></div>
+      <div class="legend">
+        <span><b>▪</b>sliding window</span><span><b>◆</b>global</span><span><b>≈</b>linear DeltaNet</span>
+        <span><b>★</b>tap (middle output)</span><span><b>✚</b>correction</span><span><b>⟳</b>loop block</span><span><b>◉</b>verifier</span><span><b>»</b>mixture-of-depths (X)</span>
+      </div>
+    </div>
+    <div class="panel detail reveal" id="layerDetail" style="margin-top:18px"><span class="muted">Select a layer to see what it does and how many parameters it holds.</span></div>
+  </div>
+</section>
+
+<!-- ================= LOGIT LENS ================= -->
+<section class="s" id="lens">
+  <div class="wrap">
+    <div class="kicker k-b">03 · Showcase · logit lens</div>
+    <h2 class="reveal">Watch the guess form, layer by layer</h2>
+    <p class="intro reveal">Because the residual stream is shared by every layer, we can decode it with the output head <i>after any layer</i>. These are <b>real traces</b> from a tiny Centurion trained on a laptop, with the same structure scaled down to 20 layers. Pick a prompt and press play.</p>
+    <div class="chips reveal" id="lensPrompts"></div>
+    <div class="grid2 reveal">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b>Top guess after each layer</b><button class="btn small" id="lensPlay">▶ Replay</button>
+        </div>
+        <div class="lens-rows" id="lensRows"></div>
+      </div>
+      <div class="panel">
+        <div class="muted" style="text-align:center">final answer for the next token</div>
+        <div class="bigguess" id="bigGuess">·</div>
+        <p class="muted" style="font-size:.88rem">Each column is a position in the prompt, each row a layer. The cell shows that layer's best guess for the <i>next</i> character. Brighter means more confident. Early rows are noisy; the answer crystallises with depth.</p>
+        <div class="heat" id="heat"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TAPS ================= -->
+<section class="s" id="taps">
+  <div class="wrap">
+    <div class="kicker k-c">04 · Showcase · middle outputs & early exit</div>
+    <h2 class="reveal">Easy tokens leave early</h2>
+    <p class="intro reveal">Three <b>taps</b> (layers 25, 50, 75) each predict the next token and say how confident they are. If a tap is sure enough, the model can stop there. TAP-2 also drafts tokens for <b>self-speculative decoding</b>. Below, every generated character is coloured by where it came from.</p>
+    <div class="panel reveal">
+      <div class="gauges" id="gauges"></div>
+    </div>
+    <div class="grid2 reveal" style="margin-top:22px">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>Generation, coloured by exit point</b><button class="btn small" id="genPlay">▶ Replay</button></div>
+        <div class="gen" id="gen"></div>
+        <div class="legend"><span class="src-TAP-1">TAP-1</span><span class="src-TAP-2">TAP-2</span><span class="src-TAP-3">TAP-3</span><span class="src-FINAL">FINAL</span><span style="text-decoration:underline wavy var(--c)">looped twice</span></div>
+      </div>
+      <div class="panel">
+        <b>Layers used per token</b>
+        <div class="depthbars" id="depthbars"></div>
+        <div style="display:flex;gap:30px;margin-top:18px;flex-wrap:wrap">
+          <div><div class="meter" id="saved">0%</div><div class="muted">compute saved vs. always running all layers<br><span style="font-size:.75rem">(negative = the loop spent extra depth)</span></div></div>
+          <div><div class="meter" id="specAcc" style="color:var(--b)">0%</div><div class="muted">TAP-2 drafts accepted</div></div>
+          <div><div class="meter" id="specTok" style="color:var(--gold)">0</div><div class="muted">tokens per full pass</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CORRECTION ================= -->
+<section class="s" id="correct">
+  <div class="wrap">
+    <div class="kicker k-a">05 · Showcase · draft and correct</div>
+    <h2 class="reveal">The model reads its own rough draft</h2>
+    <p class="intro reveal">At layers 26, 51 and 76, the previous tap's top-16 guesses are blended into a single <b>soft draft embedding</b> and added back into the stream through a learned gate. The next stage's job becomes "what's wrong with this draft and how do I fix it?" Draft at position <i>t</i> only uses position <i>t</i>, so nothing leaks from the future.</p>
+    <div class="chips reveal" id="corrPick"><span class="chip on" data-k="0">TAP-1 → L26</span><span class="chip" data-k="1">TAP-2 → L51</span><span class="chip" data-k="2">TAP-3 → L76</span></div>
+    <div class="panel reveal">
+      <div class="draft-flow">
+        <div><div class="muted" style="margin-bottom:8px">1 · tap's candidate tokens, renormalised</div><div class="cands" id="cands"></div></div>
+        <div><div class="muted" style="margin-bottom:8px">2 · e_draft = Σ pᵢ · Embedding[tokenᵢ]</div><div class="blend"><canvas id="blendCanvas"></canvas></div></div>
+        <div class="valve"><div class="muted">3 · gate = σ(learned scalar)</div><div class="v" id="gateVal">0.00</div>
+          <div class="muted" style="font-size:.85rem">starts near 0.02 so training is stable; it learns how much to trust the draft</div>
+          <div class="mono" style="margin-top:10px;color:var(--gold)">h ← h + gate · W_c [e_draft ; c_k]</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MOE ================= -->
+<section class="s" id="moe">
+  <div class="wrap">
+    <div class="kicker k-c">06 · Showcase · expert routing</div>
+    <h2 class="reveal">Which experts did the work?</h2>
+    <p class="intro reveal">A sigmoid router scores every expert for every token. The top-k win. Instead of an auxiliary loss, a small bias nudges under-used experts up after each training step (<b>aux-loss-free balancing</b>). Drag the slider to see real expert usage in each MoE layer of the tiny model.</p>
+    <div class="grid2 reveal">
+      <div class="panel"><svg id="moeSvg" viewBox="0 0 480 300"></svg></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between"><b>Expert usage · <span id="moeLayerLbl"></span></b><span class="muted" id="moeEnt"></span></div>
+        <div class="hist" id="hist" style="margin-top:14px"></div>
+        <input type="range" id="moeSlider" min="0" max="1" value="0" style="margin-top:16px">
+        <p class="muted" style="font-size:.88rem">Bars count how many token-slots each expert received for the current prompt. Uneven bars mean specialisation; one giant bar would mean collapse, which the bias trick prevents.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LOOP + VERIFIER ================= -->
+<section class="s" id="loop">
+  <div class="wrap">
+    <div class="kicker k-d">07 · Showcase · adaptive depth</div>
+    <h2 class="reveal">Think twice, and know when you're wrong</h2>
+    <p class="intro reveal">Layers 56–65 form a <b>loop block</b> that can run a second time. A halting head after L65 votes on whether another pass is needed, and the <b>verifier</b> at L90 predicts "is my final answer likely wrong?". If the risk is high, the model reruns the loop. 100 distinct layers become up to 110 layer-passes.</p>
+    <div class="grid2 reveal">
+      <div class="panel"><svg id="loopSvg" viewBox="0 0 400 400"></svg></div>
+      <div class="panel">
+        <div class="chips" id="loopPrompts"></div>
+        <div class="muted">halting head, pass 1 · p(halt)</div><div class="hbar"><i id="halt1" style="background:var(--c)"></i></div>
+        <div class="muted">halting head, pass 2 · p(halt)</div><div class="hbar"><i id="halt2" style="background:var(--c);opacity:.6"></i></div>
+        <div class="muted">verifier risk · p(final answer is wrong)</div><div class="hbar"><i id="risk" style="background:var(--red)"></i></div>
+        <p id="loopTxt" class="mono" style="font-size:.9rem"></p>
+      </div>
+    </div>
+    <div class="panel reveal" style="margin-top:22px">
+      <b>Layer ablation sweep</b> <span class="muted">· switch off one layer at a time and measure how much worse the loss gets</span>
+      <div class="abl" id="abl" style="margin-top:16px"></div>
+      <div class="muted mono" style="display:flex;justify-content:space-between;font-size:.75rem;margin-top:4px"><span>L1</span><span>deeper →</span><span id="ablLast"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CALCULATOR ================= -->
+<section class="s" id="calc">
+  <div class="wrap">
+    <div class="kicker k-g">08 · Interactive · build your own</div>
+    <h2 class="reveal">Parameter & memory calculator</h2>
+    <p class="intro reveal">This is the same arithmetic as <code>centurion/params.py</code>, which matches the PyTorch model exactly. Move the sliders and see where 567 billion parameters live, and why a token only touches ~53B of them.</p>
+    <div class="chips reveal" id="calcPresets"><span class="chip on" data-p="0">Centurion-100</span><span class="chip" data-p="1">Centurion-X</span><span class="chip" data-p="2">Make it dense</span><span class="chip" data-p="3">Laptop tiny</span></div>
+    <div class="grid2 reveal">
+      <div class="panel sliders" id="sliders"></div>
+      <div class="panel">
+        <div class="grid2" style="gap:10px">
+          <div><div class="muted">total parameters</div><div class="big" id="cTotal">0</div></div>
+          <div><div class="muted">active per token</div><div class="big" id="cActive" style="color:var(--d)">0</div></div>
+        </div>
+        <div class="stack" id="cStack"></div>
+        <div class="legend" id="cLegend"></div>
+        <div style="margin-top:18px"><b>KV cache per sequence</b> <span class="muted">(FP8)</span> <span class="big" id="cKV" style="font-size:1.3rem;margin-left:8px"></span></div>
+        <div id="cKVrows"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CENTURION-X ================= -->
+<section class="s" id="x">
+  <div class="wrap">
+    <div class="kicker k-d">09 · The even better option</div>
+    <h2 class="reveal">Centurion-X</h2>
+    <p class="intro reveal">Same 100 layers, same four-stage story, same ~567B budget, but each upgrade makes a mechanism <b>easier to see</b> or <b>cheaper to run</b>. Every one is a config switch, so you can turn them on one at a time in the code and compare.</p>
+    <div class="grid3 reveal" id="upgrades"></div>
+    <div class="vs reveal" style="margin-top:26px" id="vs"></div>
+  </div>
+</section>
+
+<!-- ================= DOWNLOAD ================= -->
+<section class="s" id="download">
+  <div class="wrap">
+    <div class="kicker k-g">10 · Take it with you</div>
+    <h2 class="reveal">Download the desktop explorer</h2>
+    <p class="intro reveal">Everything on this page, offline, as a native app. Or install the Python package and train your own tiny Centurion in a few minutes.</p>
+    <div class="grid3 reveal">
+      <a class="dl" href="https://github.com/Normansrule/centurion-100/releases/latest" data-os="win">
+        <svg viewBox="0 0 48 48"><path fill="#3fd3ff" d="M4 9l17-2.4v16.5H4zm19-2.7L44 3v20.1H23zM4 25h17v16.4L4 39zm19 0h21v20l-21-3z"/></svg>
+        <h3>Windows</h3><span class="muted">installer · .exe</span></a>
+      <a class="dl" href="https://github.com/Normansrule/centurion-100/releases/latest" data-os="mac">
+        <svg viewBox="0 0 48 48"><path fill="#e9ecf5" d="M33 25.4c0-4.2 3.4-6.2 3.6-6.3-2-2.9-5-3.3-6.1-3.3-2.6-.3-5.1 1.5-6.4 1.5-1.3 0-3.4-1.5-5.5-1.5-2.8.1-5.4 1.7-6.9 4.2-3 5.1-.8 12.7 2.1 16.9 1.4 2 3.1 4.3 5.3 4.2 2.1-.1 2.9-1.4 5.5-1.4s3.3 1.4 5.5 1.3c2.3 0 3.7-2.1 5.1-4.1 1.6-2.3 2.2-4.6 2.3-4.7-.1 0-4.4-1.7-4.5-6.8zM28.9 13c1.2-1.4 2-3.4 1.7-5.4-1.7.1-3.7 1.1-4.9 2.5-1.1 1.2-2 3.2-1.8 5.2 1.9.1 3.8-1 5-2.3z"/></svg>
+        <h3>macOS</h3><span class="muted">Apple silicon & Intel · .dmg</span></a>
+      <a class="dl" href="https://github.com/Normansrule/centurion-100/releases/latest" data-os="linux">
+        <svg viewBox="0 0 48 48"><path fill="#ffb547" d="M24 4c-4.4 0-6.6 3.8-6.6 8.6 0 2.6.6 4.4-1.6 7.4-2.6 3.4-5.8 8.2-5.8 13 0 1.4.3 2.6.9 3.6-1.5.8-3.9 1.4-3.9 3.4 0 2.4 5 2 8 3.4 1.8.8 3.4.6 4.6-.6h8.8c1.2 1.2 2.8 1.4 4.6.6 3-1.4 8-1 8-3.4 0-2-2.4-2.6-3.9-3.4.6-1 .9-2.2.9-3.6 0-4.8-3.2-9.6-5.8-13-2.2-3-1.6-4.8-1.6-7.4C30.6 7.8 28.4 4 24 4zm-3 7.5a1.5 2 0 110 4 1.5 2 0 010-4zm6 0a1.5 2 0 110 4 1.5 2 0 010-4zM24 17c1.6 0 3.6 1 3.6 1.8S25.6 21 24 21s-3.6-1.4-3.6-2.2S22.4 17 24 17z"/></svg>
+        <h3>Linux</h3><span class="muted">AppImage · .deb</span></a>
+    </div>
+    <pre class="code reveal" style="margin-top:26px"><span class="c"># run the real model on your laptop (CPU is fine)</span>
+git clone https://github.com/Normansrule/centurion-100 && cd centurion-100
+pip install -e .
+python -m centurion info                          <span class="c"># 567B budget, KV cache, layer map</span>
+python -m centurion train --steps 600             <span class="c"># ~20 min on a laptop CPU</span>
+python -m centurion lens     checkpoints/Centurion-100-tiny.pt "The capital of France is "
+python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</pre>
+  </div>
+</section>
+
+<footer>Centurion-100 · an educational model design · MIT licensed · <a href="https://github.com/Normansrule/centurion-100">source on GitHub</a></footer>
+<div class="tip" id="tip"></div>
+
+<script src="data/traces.js"></script>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

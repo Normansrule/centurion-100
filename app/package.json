@@ -1,0 +1,103 @@
+{
+  "name": "centurion-explorer",
+  "productName": "Centurion Explorer",
+  "version": "1.0.0",
+  "description": "Desktop explorer for the Centurion-100 educational transformer: logit lens, taps, draft-and-correct, experts, loop block, verifier.",
+  "author": "Centurion-100 contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/Normansrule/centurion-100",
+  "main": "main.js",
+  "scripts": {
+    "sync-web": "node scripts/sync-web.js",
+    "start": "npm run sync-web && electron .",
+    "dist": "npm run sync-web && electron-builder --publish never",
+    "dist:win": "npm run sync-web && electron-builder --win --publish never",
+    "dist:mac": "npm run sync-web && electron-builder --mac --publish never",
+    "dist:linux": "npm run sync-web && electron-builder --linux --publish never",
+    "smoke": "npm run sync-web && node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.normansrule.centurion",
+    "productName": "Centurion Explorer",
+    "artifactName": "Centurion-Explorer-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": "-"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Centurion-Explorer-${version}-portable.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Education",
+      "icon": "build/icon.png",
+      "maintainer": "Centurion-100 contributors <noreply@github.com>"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Normansrule",
+        "repo": "centurion-100",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

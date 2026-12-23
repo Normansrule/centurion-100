@@ -1,0 +1,56 @@
+name: Desktop app release
+# Push a tag like v1.0.0 (or run manually) to build Windows, macOS and Linux apps
+# and attach them to a GitHub Release.
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release tag to create/update (e.g. v1.0.0)", required: true, default: "v1.0.0" }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - working-directory: app
+        run: npm ci
+      - working-directory: app
+        run: npm run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.os }}
+          path: |
+            app/dist/*.exe
+            app/dist/*.dmg
+            app/dist/*.AppImage
+            app/dist/*.deb
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Centurion Explorer ${{ github.event.inputs.tag || github.ref_name }}
+          files: out/*
+          body: |
+            Desktop explorer for **Centurion-100**: logit lens, taps & early exit, draft-and-correct, expert routing, loop block and verifier, animated with real traces. Works fully offline.
+
+            | System | Download |
+            |---|---|
+            | Windows (installer) | `Centurion-Explorer-*-win-x64.exe` (arm64 also available) |
+            | Windows (no install) | `Centurion-Explorer-*-portable.exe` |
+            | macOS (Apple silicon + Intel) | `Centurion-Explorer-*-mac-universal.dmg` |
+            | Linux | `.AppImage` (chmod +x, run) or `.deb` |
+
+            The apps are not code-signed. On macOS, right-click the app → **Open** the first time (or run `xattr -cr "/Applications/Centurion Explorer.app"`). On Windows, click **More info → Run anyway** in SmartScreen.

@@ -1,0 +1,79 @@
+{
+  "name": "Centurion-X",
+  "n_layers": 100,
+  "d_model": 7168,
+  "n_heads": 56,
+  "n_kv_heads": 8,
+  "head_dim": 128,
+  "vocab_size": 200000,
+  "max_seq_len": 262144,
+  "layer_pattern": [
+    "sliding",
+    "sliding",
+    "linear",
+    "sliding",
+    "global"
+  ],
+  "sliding_window": 4096,
+  "rope_base_local": 10000.0,
+  "rope_base_global": 1000000.0,
+  "yarn_factor": 64.0,
+  "yarn_original_ctx": 4096,
+  "linear_heads": 32,
+  "linear_head_dim": 128,
+  "latent_kv_dim": 512,
+  "dense_layers": [
+    1,
+    2,
+    3
+  ],
+  "dense_ffn_hidden": 18432,
+  "n_experts": 256,
+  "n_shared_experts": 2,
+  "top_k": 16,
+  "expert_hidden": 1024,
+  "router_bias_update": 0.001,
+  "n_registers": 64,
+  "tap_layers": [
+    25,
+    50,
+    75
+  ],
+  "correction_layers": [
+    26,
+    51,
+    76
+  ],
+  "draft_top_k": 16,
+  "verifier_layer": 90,
+  "loop_start": 56,
+  "loop_end": 65,
+  "loop_max_passes": 3,
+  "mtp_heads": 2,
+  "hyper_connections": 2,
+  "mixture_of_depths": true,
+  "mod_start_layer": 76,
+  "mod_capacity": 0.5,
+  "tap_loss_weights": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "tap_self_distill": 0.5,
+  "mtp_loss_weight": 0.1,
+  "verifier_loss_weight": 0.05,
+  "ponder_cost": 0.01,
+  "router_z_loss": 0.001,
+  "output_z_loss": 0.0001,
+  "moe_seq_balance": 0.0001,
+  "temperature": 0.7,
+  "top_p": 0.95,
+  "early_exit_thresholds": [
+    1.01,
+    0.95,
+    0.9
+  ],
+  "halt_threshold": 0.5,
+  "verifier_rerun_threshold": 0.5,
+  "init_std": 0.02
+}
