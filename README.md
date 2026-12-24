@@ -6,6 +6,7 @@
   <a href="https://normansrule.github.io/centurion-100/"><b>🌐 Interactive website</b></a> ·
   <a href="https://github.com/Normansrule/centurion-100/releases/latest"><b>⬇ Desktop app (Windows · macOS · Linux)</b></a> ·
   <a href="#quick-start"><b>🐍 Run it in Python</b></a> ·
+  <a href="UBUNTU.md"><b>🐧 Ubuntu commands</b></a> ·
   <a href="#centurion-x-the-even-better-option"><b>✨ Centurion-X</b></a>
 </p>
 
