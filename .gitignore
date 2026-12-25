@@ -4,6 +4,8 @@ __pycache__/
 checkpoints/*
 !checkpoints/README.md
 app/node_modules/
+web3d/node_modules/
 app/dist/
 app/web/
 .DS_Store
+/node_modules/

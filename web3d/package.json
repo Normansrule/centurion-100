@@ -1,0 +1,12 @@
+{
+  "name": "centurion-3d",
+  "private": true,
+  "description": "Source of the 3D tower (docs/assets/tower3d.js). Build: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild src/tower3d.js --bundle --minify --format=iife --global-name=Tower3D --target=es2020 --legal-comments=eof --outfile=../docs/assets/tower3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.188.0"
+  }
+}

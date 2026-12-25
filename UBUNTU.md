@@ -111,6 +111,18 @@ cd ~/centurion-100/app && npm install --no-save playwright && npx playwright ins
 
 Windows and macOS builds can't be made on Ubuntu; the release workflow (step 9) builds them on GitHub.
 
+## 7b. Rebuild the 3D tower and its renders (only if you change it)
+
+The 3D view's source is `web3d/src/tower3d.js` (milestones for the progress board are at the top).
+
+```bash
+cd ~/centurion-100/web3d && npm ci && npm run build      # → docs/assets/tower3d.js
+cd ~/centurion-100 && npm install --no-save playwright && npx playwright install --with-deps chromium
+source ~/centurion-venv/bin/activate && pip install pillow
+sudo apt install -y ffmpeg                               # optional, for media/3d-spin.mp4
+node scripts/render_3d.js                                # → media/3d-*.png, 3d-spin.gif
+```
+
 ## 8. Save and publish your changes
 
 ```bash

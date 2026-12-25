@@ -223,3 +223,15 @@ footer { padding: 50px 0 70px; color: var(--muted); font-size: .85rem; text-alig
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }
+
+/* ---------- 3D tower ---------- */
+.t3d { padding: 0; overflow: hidden; }
+.t3d-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); }
+.t3d-bar .seg { display: flex; background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.t3d-bar .seg button { background: none; border: 0; color: var(--muted); font: 600 13px var(--sans); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.t3d-bar .seg button.on { background: var(--panel2); color: var(--text); }
+.t3d-full { margin-left: auto; font-size: 14px; font-weight: 600; }
+.t3d-stage { position: relative; height: min(680px, 78vh); background: #07080d; }
+.t3d-stage canvas { touch-action: none; }
+.t3d-poster { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 20px; text-align: center; }
+@media (max-width: 640px) { .t3d-stage { height: 520px; } .t3d-full { margin-left: 0; } }

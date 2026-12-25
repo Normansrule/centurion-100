@@ -15,7 +15,7 @@
 <nav class="top">
   <a class="brand" href="#top"><img src="assets/logo.svg" alt="" width="26" height="26"> Centurion-100</a>
   <div class="links">
-    <a href="#anatomy-s">Block</a><a href="#map">Layer map</a><a href="#lens">Logit lens</a><a href="#taps">Taps</a>
+    <a href="#tower3d">3D</a><a href="#anatomy-s">Block</a><a href="#map">Layer map</a><a href="#lens">Logit lens</a><a href="#taps">Taps</a>
     <a href="#correct">Correction</a><a href="#moe">Experts</a><a href="#loop">Loop</a><a href="#calc">Calculator</a>
     <a href="#x">Centurion-X</a><a href="#download">Download</a>
   </div>
@@ -42,6 +42,23 @@
   </div>
   <div class="scroll-hint">scroll ↓</div>
 </header>
+
+<!-- ================= 3D ================= -->
+<section class="s" id="tower3d">
+  <div class="wrap">
+    <div class="kicker k-c">00 · The whole model in 3D</div>
+    <h2 class="reveal">All 100 layers, in one tower</h2>
+    <p class="intro reveal">Drag to orbit (open it full screen to zoom and pan). Colour shows the four stages and shape shows the attention kind: wide slabs are global attention, narrower ones sliding-window, round ones linear (DeltaNet). Lit tiles on each slab are the experts the router picked. Gold arms are the taps at 25, 50 and 75, red paths carry their drafts into the correction layers, the purple ring is the loop block, and the green gem is the verifier. <b>Build progress</b> shows what is finished in this project and what isn't.</p>
+    <div class="panel t3d reveal">
+      <div class="t3d-bar">
+        <div class="seg" id="t3dModes"><button data-mode="architecture" class="on">Architecture</button><button data-mode="progress">Build progress</button></div>
+        <div class="seg" id="t3dViews"><button data-view="front" class="on">Whole tower</button><button data-view="taps">Taps</button><button data-view="loop">Loop</button><button data-view="top">Top</button></div>
+        <a class="t3d-full" href="3d.html">Full screen ↗</a>
+      </div>
+      <div id="t3dStage" class="t3d-stage"><div class="t3d-poster">Loading the 3D tower…</div></div>
+    </div>
+  </div>
+</section>
 
 <!-- ================= ANATOMY ================= -->
 <section class="s" id="anatomy-s">
@@ -328,5 +345,33 @@ python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</
 <script src="data/traces.js"></script>
 <script src="assets/calc.js"></script>
 <script src="assets/app.js"></script>
+<script>
+// Load the 3D tower (about 600 KB) only when its section comes near the screen.
+(function () {
+  var stage = document.getElementById('t3dStage'); if (!stage) return;
+  var started = false;
+  function start() {
+    if (started) return; started = true;
+    var s = document.createElement('script'); s.src = 'assets/tower3d.js';
+    s.onload = function () {
+      try {
+        stage.innerHTML = '';
+        var touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+        var ctl = Tower3D.mount(stage, { mode: 'architecture', view: 'front', zoom: false, interactive: !touch });
+        var views = document.getElementById('t3dViews');
+        function mark(id, attr, val) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset[attr] === val); }); }
+        document.querySelectorAll('#t3dModes button').forEach(function (b) { b.onclick = function () {
+          ctl.setMode(b.dataset.mode); mark('t3dModes', 'mode', b.dataset.mode); mark('t3dViews', 'view', 'front');
+          views.style.visibility = b.dataset.mode === 'architecture' ? 'visible' : 'hidden';
+        }; });
+        document.querySelectorAll('#t3dViews button').forEach(function (b) { b.onclick = function () { ctl.setView(b.dataset.view); mark('t3dViews', 'view', b.dataset.view); }; });
+      } catch (e) { stage.innerHTML = '<div class="t3d-poster">3D needs WebGL, which this browser has turned off. <a href="https://github.com/Normansrule/centurion-100/tree/main/media">See the renders instead.</a></div>'; }
+    };
+    document.body.appendChild(s);
+  }
+  if (!('IntersectionObserver' in window)) return start();
+  new IntersectionObserver(function (es, io) { if (es[0].isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '400px' }).observe(stage);
+})();
+</script>
 </body>
 </html>

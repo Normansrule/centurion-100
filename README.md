@@ -26,10 +26,31 @@ This repository contains:
 | 🧠 | The full architecture in readable PyTorch. The **567B config is exact** (the parameter counter matches the spec to the digit), and the **same code runs at tiny size on a laptop CPU** | [`centurion/`](centurion) |
 | ✨ | **Centurion-X**, an upgraded variant: same budget, 3.5× smaller long-context memory, sharper experts, deeper adaptive thinking | [`centurion/config.py`](centurion/config.py) |
 | 🔬 | **Showcase functions**: logit lens, tap confidence, early exit, self-speculative decoding, draft-correction gates, expert usage, loop/verifier, ablation sweep | [`centurion/observe.py`](centurion/observe.py) |
-| 🌐 | An **animated website** driven by real traces from a trained tiny model | [`docs/`](docs) |
+| 🌐 | An **animated website** driven by real traces from a trained tiny model, with an interactive **3D tower** | [`docs/`](docs) |
 | 🖥️ | A **desktop app** for Windows, macOS and Linux (works offline) | [`app/`](app) |
 
 > **A note on scale.** Nobody can train 567B parameters on 20T tokens from a laptop. The full model here is a complete, checkable *design*: every tensor shape, every loss term, every budget number. The tiny presets keep **every mechanism** (4 stages, 3 taps, 3 correction layers, the loop block, the verifier, MoE, 3 attention kinds, memory registers, MTP heads) and shrink only the widths and the layer count, so you can train one in about 20 minutes and look inside it.
+
+---
+
+## The whole model in 3D
+
+<p align="center">
+  <img src="media/3d-spin.gif" alt="Spinning 3D render of the 100-layer Centurion tower" width="46%">
+  <img src="media/3d-tower.png" alt="3D render of all 100 layers with taps, loop block and verifier labelled" width="52%">
+</p>
+
+Every layer is one slab. **Colour** is the stage (A–D), **shape** is the attention kind (wide = global, narrower = sliding-window, round = linear DeltaNet), and the small **lit tiles** on each slab are the experts the router picked for the current token. Tokens climb the residual-stream rail on the right; the **gold arms** are the taps at layers 25, 50 and 75; the **red paths** carry each tap's draft into its correction layer; the **purple ring** sends layers 56–65 round again on hard tokens; the **green gem** at layer 90 is the verifier. Orbit it yourself on the website or in the app (*Explore → Full-screen 3D tower*).
+
+| Taps and correction | Loop block | LM head, MTP and verifier |
+|---|---|---|
+| <img src="media/3d-taps.png" alt="Close-up of taps and correction paths"> | <img src="media/3d-loop.png" alt="Close-up of the loop block"> | <img src="media/3d-top.png" alt="Close-up of the top of the tower"> |
+
+### Build progress
+
+<img src="media/3d-progress.png" alt="3D progress board: 8 of 11 milestones done" width="100%">
+
+What exists today: the full architecture, exact parameter count, tests and CI, a trained tiny model, the showcase tools, the website and the v1.0.0 desktop app. Still open: turning on GitHub Pages so the site is live, training the Centurion-X tiny model, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
 
 ---
 
@@ -191,7 +212,8 @@ configs/          centurion-100.json, centurion-x.json (every hyper-parameter)
 tests/            spec-number checks, param-count == module, causality, loop/exit
 docs/             the website (GitHub Pages), data/traces.json from a real run
 app/              Electron desktop app (ships docs/ inside)
-media/            the animated SVGs in this README (scripts/make_media.py)
+media/            README animations: SVGs (scripts/make_media.py), 3D renders (scripts/render_3d.js)
+web3d/            source of the 3D tower (three.js), bundled to docs/assets/tower3d.js
 ```
 
 ## License

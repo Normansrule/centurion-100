@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centurion-100 in 3D</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  .hud { position: fixed; left: 16px; top: 14px; right: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; z-index: 2; pointer-events: none; }
+  .hud > * { pointer-events: auto; }
+  .hud .brand { font-weight: 800; margin-right: 10px; color: var(--text); display: flex; gap: 8px; align-items: center; }
+  .seg { display: flex; background: rgba(18,21,34,.8); border: 1px solid var(--line); border-radius: 999px; padding: 3px; backdrop-filter: blur(8px); }
+  .seg button { background: none; border: 0; color: var(--muted); font: 600 13px var(--sans); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  .seg button.on { background: var(--panel2); color: var(--text); }
+  .hint { position: fixed; left: 16px; bottom: 14px; color: var(--muted); font-size: 13px; z-index: 2; }
+  body.still .hud, body.still .hint { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="hud">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="22" height="22"> Centurion-100 · 3D</a>
+  <div class="seg" id="modes"><button data-mode="architecture" class="on">Architecture</button><button data-mode="progress">Build progress</button></div>
+  <div class="seg" id="views"><button data-view="front" class="on">Whole tower</button><button data-view="taps">Taps</button><button data-view="loop">Loop</button><button data-view="top">Top</button><button data-view="base">Base</button></div>
+  <div class="seg"><button id="play">⏸ Pause</button><button id="spin">⟳ Spin on</button></div>
+</div>
+<div class="hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+<script src="assets/tower3d.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var still = q.has('still');
+  if (still) document.body.classList.add('still');
+  var ctl = Tower3D.mount(document.getElementById('stage'), {
+    mode: q.get('mode') || 'architecture', view: q.get('view') || 'front',
+    autoRotate: !still, interactive: !still, bloom: q.get('bloom') !== '0', labels: q.get('labels') !== '0', preserve: still, loop: !still,
+    pixelRatio: still ? Number(q.get('dpr') || 1) : Math.min(2, window.devicePixelRatio || 1)
+  });
+  window.__ctl = ctl; window.__ready = true;
+  var mode = q.get('mode') || 'architecture';
+  function mark(id, attr, val) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset[attr] === val); }); }
+  mark('modes', 'mode', mode);
+  document.getElementById('views').style.display = mode === 'architecture' ? '' : 'none';
+  document.querySelectorAll('#modes button').forEach(function (b) { b.onclick = function () {
+    mode = b.dataset.mode; ctl.setMode(mode); mark('modes', 'mode', mode); mark('views', 'view', 'front');
+    document.getElementById('views').style.display = mode === 'architecture' ? '' : 'none';
+  }; });
+  document.querySelectorAll('#views button').forEach(function (b) { b.onclick = function () { ctl.setView(b.dataset.view); mark('views', 'view', b.dataset.view); }; });
+  var spin = true;
+  document.getElementById('play').onclick = function () { if (ctl.playing) { ctl.pause(); this.textContent = '▶ Play'; } else { ctl.play(); this.textContent = '⏸ Pause'; } };
+  document.getElementById('spin').onclick = function () { spin = !spin; ctl.setAutoRotate(spin); this.textContent = spin ? '⟳ Spin on' : '⟳ Spin off'; };
+})();
+</script>
+</body>
+</html>
