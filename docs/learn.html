@@ -449,6 +449,54 @@ h ← h + inject                                           (text positions only,
 </tr>
 </tbody>
 </table>
+<p><strong>The two tiny models, measured.</strong> Both were trained for 1,700 steps on the same data, and the numbers below are on held-out text. <code>python scripts/make_timeline.py</code> reproduces them.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Centurion-100 tiny</th>
+<th>Centurion-X tiny</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Held-out loss</td>
+<td>0.2273</td>
+<td><strong>0.2254</strong></td>
+</tr>
+<tr>
+<td>Next character right</td>
+<td><strong>92.8%</strong></td>
+<td>92.6%</td>
+</tr>
+<tr>
+<td>Correction gates after training</td>
+<td>0.049 · 0.041 · 0.066</td>
+<td><strong>0.092 · 0.200 · 0.149</strong></td>
+</tr>
+<tr>
+<td>Speculative decoding, "The capital of France is"</td>
+<td>97.2% of drafts accepted</td>
+<td><strong>100%</strong></td>
+</tr>
+<tr>
+<td>Layers skipped on the same prompt</td>
+<td>39.5%</td>
+<td>38.8%</td>
+</tr>
+<tr>
+<td>Verifier risk on "12 + 7 = "</td>
+<td>0.22</td>
+<td><strong>0.58</strong></td>
+</tr>
+<tr>
+<td>Two-digit sums right (30 random)</td>
+<td>2</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>At this tiny size the two are close, and that is the honest result: Centurion-X's advantages are about memory and compute at scale, which a 20-layer model can barely show. Two differences stand out, though. Centurion-X opened its correction gates three to five times wider, so it leans much more on its own drafts. Its verifier is also more cautious about arithmetic: it flags "12 + 7 = " as risky, where Centurion-100 did not. Neither model can really add.</p>
 <h2 id="16-things-to-try">16. Things to try</h2>
 <p>All of these can be done in the Live lab on the website or in the desktop app, without installing anything.</p>
 <ol>

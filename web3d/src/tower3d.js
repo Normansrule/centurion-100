@@ -40,7 +40,7 @@ export const MILESTONES = [
   { t: 'Centurion-X tiny', d: 'trained, 1,700 steps', s: 'done' },
   { t: 'Runs in the browser', d: 'Live lab, JS engine', s: 'done' },
   { t: 'Website + guide', d: '3D, lab, Learn page', s: 'done' },
-  { t: 'Desktop app', d: 'v1.0.0 · 3 OSes', s: 'done' },
+  { t: 'Desktop app', d: 'v1.1.0 · 3 OSes', s: 'done' },
   { t: 'Site live', d: 'needs Pages switch', s: 'wait' },
   { t: 'Full 567B training', d: 'needs a GPU cluster', s: 'out' },
 ];

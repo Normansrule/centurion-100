@@ -277,6 +277,20 @@ Centurion-X keeps the same parameter budget (567.64B, 53.58B active) and changes
 | Loop passes | up to 2 | up to 3 | more thinking for the hardest tokens |
 | Tap self-distillation | – | taps also learn from the final layer's probabilities | better drafts, so more early exits |
 
+**The two tiny models, measured.** Both were trained for 1,700 steps on the same data, and the numbers below are on held-out text. `python scripts/make_timeline.py` reproduces them.
+
+| | Centurion-100 tiny | Centurion-X tiny |
+|---|---|---|
+| Held-out loss | 0.2273 | **0.2254** |
+| Next character right | **92.8%** | 92.6% |
+| Correction gates after training | 0.049 · 0.041 · 0.066 | **0.092 · 0.200 · 0.149** |
+| Speculative decoding, "The capital of France is" | 97.2% of drafts accepted | **100%** |
+| Layers skipped on the same prompt | 39.5% | 38.8% |
+| Verifier risk on "12 + 7 = " | 0.22 | **0.58** |
+| Two-digit sums right (30 random) | 2 | 0 |
+
+At this tiny size the two are close, and that is the honest result: Centurion-X's advantages are about memory and compute at scale, which a 20-layer model can barely show. Two differences stand out, though. Centurion-X opened its correction gates three to five times wider, so it leans much more on its own drafts. Its verifier is also more cautious about arithmetic: it flags "12 + 7 = " as risky, where Centurion-100 did not. Neither model can really add.
+
 ## 16. Things to try
 
 All of these can be done in the Live lab on the website or in the desktop app, without installing anything.

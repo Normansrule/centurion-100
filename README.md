@@ -49,9 +49,43 @@ Every layer is one slab. **Colour** is the stage (A–D), **shape** is the atten
 
 ### Build progress
 
-<img src="media/3d-progress.png" alt="3D progress board: 8 of 11 milestones done" width="100%">
+<img src="media/3d-progress.png" alt="3D progress board: 9 of 11 milestones done" width="100%">
 
-What exists today: the full architecture, exact parameter count, tests and CI, a trained tiny model, the showcase tools, the website and the v1.0.0 desktop app. Still open: turning on GitHub Pages so the site is live, training the Centurion-X tiny model, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
+What exists today: the full architecture, the exact parameter count, tests and CI, both tiny models trained, the in-browser engine and Live lab, the website with its guide, and the v1.0.0 desktop app. Still open: turning on GitHub Pages so the site is live, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
+
+---
+
+## Live lab: the real model, running in your browser
+
+<img src="media/lab.png" alt="Live lab: generating '12 + 7 = ' with the inspector open on one character" width="100%">
+
+The website and the desktop app include the **trained tiny models themselves**, so nothing runs on a server. [`docs/assets/engine.js`](docs/assets/engine.js) is a line-by-line JavaScript port of [`centurion/model.py`](centurion/model.py), and [`tests/test_web_engine.py`](tests/test_web_engine.py) checks on every commit that it computes the same numbers as PyTorch. Type any prompt and every generated character is coloured by where it came from. Click a character to see:
+
+- the final top-5 choice, and each tap's guess and confidence
+- the **logit lens**: the guess after every layer and loop pass
+- the experts each MoE layer picked, and Mixture-of-Depths skips (Centurion-X)
+- **attention** from the newest position, for any layer and head, including how much went to the memory registers
+- the halting head after each loop pass, the verifier's risk, and whether it forced a rethink
+
+Then switch mechanisms off: early exit, the verifier rethink and draft-and-correct. You can also force 1–3 loop passes, skip any layer, or change the exit threshold and temperature. **Speculative decoding** shows TAP-2's drafts being accepted or struck out, and **Compare** runs Centurion-100 and Centurion-X on the same prompt:
+
+<img src="media/lab-compare.png" alt="The two tiny models side by side on '12 + 7 = '" width="100%">
+
+Neither tiny model can really add. Centurion-X happened to get this sum right, but it scores 0 of 30 on random two-digit sums, and Centurion-100 scores 2. What the lab shows is that both *know* when they are unsure: the tap confidences drop and the verifier flags the digits.
+
+## Think in 3D, and watch it learn
+
+| Real tokens replayed through the tower | The same prompts at three points in training |
+|---|---|
+| <img src="media/think-3d.png" alt="3D tower replaying a real token: TAP-2 answered at layer 50"> | <img src="media/timeline.png" alt="Training timeline with held-out metrics and samples"> |
+
+On the 3D page, **Think in 3D** runs the model and replays each character through the tower. The wave stops at the tap that answered, real expert picks light up, tap labels show their actual guesses and confidences, and the verifier gem turns red when it is worried. The **Watch it learn** section shows held-out loss, per-tap accuracy and early-exit rates, plus sample outputs at steps 500, 1,000 and 1,700 (and 1,500 for Centurion-X), with Centurion-X's full training-loss curve.
+
+## The guided tour
+
+[**GUIDE.md**](GUIDE.md), also on the website as [Learn](https://normansrule.github.io/centurion-100/learn.html), explains every mechanism in 16 sections, with the maths and **worked examples using real numbers** from the trained model. It covers RMSNorm by hand, the delta rule on a 2-D memory, a router choosing experts, a logit-lens table for "Tokyo is in", the verifier catching a wrong sum, the parameter budget digit by digit, and the KV cache for 262k tokens. It ends with exercises and an 8-question quiz.
+
+<img src="media/learn.png" alt="The Learn page" width="100%">
 
 ---
 
@@ -215,7 +249,9 @@ configs/          centurion-100.json, centurion-x.json (every hyper-parameter)
 tests/            spec-number checks, param-count == module, causality, loop/exit
 docs/             the website (GitHub Pages), data/traces.json from a real run
 app/              Electron desktop app (ships docs/ inside)
-media/            README animations: SVGs (scripts/make_media.py), 3D renders (scripts/render_3d.js)
+media/            README animations: SVGs (scripts/make_media.py), 3D renders (scripts/render_3d.js), screenshots (scripts/render_screens.js)
+logs/             training log of Centurion-X tiny (loss curve on the website)
+GUIDE.md          the guided tour → docs/learn.html (scripts/make_learn.py)
 web3d/            source of the 3D tower (three.js), bundled to docs/assets/tower3d.js
 ```
 

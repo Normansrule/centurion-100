@@ -148,7 +148,7 @@
     s.taps.forEach((t, k) => g2.append(bar(`TAP-${k + 1} “${t.top[0].token}”`, t.conf, STAGE[k], 'conf ' + pct(t.conf))));
     if (!s.taps.length) g2.append(el('p', { className: 'muted', textContent: 'No tap readings.' }));
     const g3 = el('div', { className: 'lab-card' }, [el('h4', { textContent: 'Loop and verifier' })]);
-    if (s.halts && s.halts.length) s.halts.forEach((h, k) => g3.append(bar(`halt after pass ${k + 1}`, h, STAGE[2])));
+    if (s.halts && s.halts.length) s.halts.forEach((h, k) => g3.append(bar(`halt? pass ${k + 1}`, h, STAGE[2])));
     if (s.risk != null) g3.append(bar('verifier risk', s.risk, s.risk > 0.5 ? '#ff5c7a' : STAGE[3]));
     if (!s.halts.length && s.risk == null) g3.append(el('p', { className: 'muted', textContent: 'Exited before the loop block and the verifier.' }));
     const gates = Object.entries(s.gates || {});
