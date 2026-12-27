@@ -9,10 +9,10 @@ description = "Centurion-100: an educational 100-layer MoE transformer with taps
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
-dependencies = ["torch>=2.1"]
+dependencies = ["torch>=2.1", "numpy"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "markdown"]
 
 [project.scripts]
 centurion = "centurion.__main__:main"
