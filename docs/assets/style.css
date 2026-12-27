@@ -335,3 +335,14 @@ footer { padding: 50px 0 70px; color: var(--muted); font-size: .85rem; text-alig
 .tl-sample .t { border-radius: 3px; }
 .tl-curve { width: 100%; height: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .tl-curve text { fill: var(--muted); font: 11px var(--mono); }
+
+.quiz { margin-top: 3em; padding-top: .6em; border-top: 1px solid var(--line); }
+.quiz .q { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 14px 0; }
+.quiz .opts { display: flex; flex-direction: column; gap: 8px; }
+.quiz button { text-align: left; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font: inherit; cursor: pointer; }
+.quiz button:hover { border-color: #3a4160; }
+.quiz button.right { border-color: var(--d); background: rgba(78,240,160,.12); }
+.quiz button.wrong { border-color: var(--red); background: rgba(255,92,122,.12); }
+.quiz .why { display: none; color: var(--muted); margin: 10px 0 0; }
+.quiz .answered .why { display: block; }
+.quiz .score { font-weight: 700; color: var(--gold); }
