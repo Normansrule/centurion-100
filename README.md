@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://normansrule.github.io/centurion-100/"><b>🌐 Interactive website</b></a> ·
   <a href="https://github.com/Normansrule/centurion-100/releases/latest"><b>⬇ Desktop app (Windows · macOS · Linux)</b></a> ·
+  <a href="GUIDE.md"><b>📖 How it works (guided tour)</b></a> ·
   <a href="#quick-start"><b>🐍 Run it in Python</b></a> ·
   <a href="UBUNTU.md"><b>🐧 Ubuntu commands</b></a> ·
   <a href="#centurion-x-the-even-better-option"><b>✨ Centurion-X</b></a>
@@ -126,6 +127,8 @@ python -m centurion train --preset centurion-100-tiny      # ~20 min on a laptop
 python -m centurion lens checkpoints/Centurion-100-tiny.pt "The capital of France is "
 python -m centurion export checkpoints/Centurion-100-tiny.pt   # refresh the website's traces
 python scripts/make_media.py                               # refresh the README animations
+python -m centurion webexport checkpoints/Centurion-100-tiny.pt --steps 1700   # weights for the in-browser Live lab
+python scripts/make_learn.py                               # GUIDE.md → docs/learn.html (needs `pip install markdown`)
 ```
 
 Or from Python:

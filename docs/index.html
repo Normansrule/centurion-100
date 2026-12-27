@@ -15,7 +15,7 @@
 <nav class="top">
   <a class="brand" href="#top"><img src="assets/logo.svg" alt="" width="26" height="26"> Centurion-100</a>
   <div class="links">
-    <a href="#tower3d">3D</a><a href="#anatomy-s">Block</a><a href="#map">Layer map</a><a href="#lens">Logit lens</a><a href="#taps">Taps</a>
+    <a href="#tower3d">3D</a><a href="#lab">Live lab</a><a href="#learning">Training</a><a href="learn.html">Learn</a><a href="#anatomy-s">Block</a><a href="#map">Layer map</a><a href="#lens">Logit lens</a><a href="#taps">Taps</a>
     <a href="#correct">Correction</a><a href="#moe">Experts</a><a href="#loop">Loop</a><a href="#calc">Calculator</a>
     <a href="#x">Centurion-X</a><a href="#download">Download</a>
   </div>
@@ -36,7 +36,8 @@
     </div>
     <div class="cta">
       <a class="btn primary" href="#download">⬇ Download the app</a>
-      <a class="btn" href="#lens">▶ Watch it think</a>
+      <a class="btn" href="#lab">▶ Run it live</a>
+      <a class="btn" href="learn.html">📖 How it works</a>
       <a class="btn" href="https://github.com/Normansrule/centurion-100">★ GitHub</a>
     </div>
   </div>
@@ -56,6 +57,69 @@
         <a class="t3d-full" href="3d.html">Full screen ↗</a>
       </div>
       <div id="t3dStage" class="t3d-stage"><div class="t3d-poster">Loading the 3D tower…</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIVE LAB ================= -->
+<section class="s" id="lab">
+  <div class="wrap">
+    <div class="kicker k-d">Live lab · the real model, running here</div>
+    <h2 class="reveal">Type anything and watch it think</h2>
+    <p class="intro reveal">This is the trained tiny Centurion (20 layers, 9.8M parameters, trained on a small synthetic corpus of facts, sums and lists), running <b>inside this page</b> with no server. Every coloured character can be clicked: you'll see which tap answered it, how sure each tap was, the guess after every layer, which experts fired, where attention looked, how many loop passes ran and what the verifier thought. Then switch mechanisms off and see what breaks.</p>
+    <div class="panel lab reveal">
+      <div class="lab-top">
+        <div class="chips" id="labModel"><button class="chip on" data-model="centurion-100-tiny">Centurion-100 tiny</button><button class="chip" data-model="centurion-x-tiny">Centurion-X tiny</button></div>
+        <div class="chips" id="labPrompts">
+          <button class="chip" data-p="The capital of France is">capitals</button>
+          <button class="chip" data-p="Tokyo is in">two-step fact</button>
+          <button class="chip" data-p="count: 41 42 ">counting</button>
+          <button class="chip" data-p="abc: fghi">alphabet</button>
+          <button class="chip" data-p="3 times 4 is ">times tables</button>
+          <button class="chip" data-p="The cow says">animals</button>
+          <button class="chip" data-p="12 + 7 = ">addition (hard)</button>
+          <button class="chip" data-p="The verifier">about itself</button>
+        </div>
+      </div>
+      <div class="lab-input">
+        <input id="labPrompt" value="The capital of France is" spellcheck="false" aria-label="Prompt">
+        <button class="btn primary" id="labGo">▶ Generate</button>
+        <button class="btn" id="labStop" disabled>■ Stop</button>
+      </div>
+      <details class="lab-knobs" open>
+        <summary>Mechanisms and settings</summary>
+        <div class="lab-knobgrid">
+          <label><input type="checkbox" id="labExit" checked> Early exit at confident taps</label>
+          <label><input type="checkbox" id="labVerify" checked> Verifier can force a rethink</label>
+          <label><input type="checkbox" id="labCorrect" checked> Draft-and-correct</label>
+          <label>Loop passes <select id="labPasses"><option value="auto">auto (halting head)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label>Ablate <select id="labAblate"><option value="">no layer</option></select></label>
+          <label>Exit confidence <input type="range" id="labThr" min="0.5" max="0.99" step="0.01" value="0.95"> <b id="labThrVal">0.95</b></label>
+          <label>Temperature <input type="range" id="labTemp" min="0" max="1.5" step="0.05" value="0"> <b id="labTempVal">0.00</b></label>
+          <label>Characters <select id="labN"><option>20</option><option selected>40</option><option>80</option></select></label>
+        </div>
+        <div class="lab-actions"><button class="btn" id="labSpec">⚡ Speculative decoding</button><button class="btn" id="labCompare">⚖ Compare both models</button></div>
+      </details>
+      <div class="lab-status" id="labStatus">The model loads when you scroll here.</div>
+      <div class="lab-out" id="labOut"></div>
+      <div class="lab-legend"><span class="src-TAP-1">TAP-1</span><span class="src-TAP-2">TAP-2 (layer 10)</span><span class="src-TAP-3">TAP-3 (layer 15)</span><span class="src-FINAL">full model</span><span class="loop">underlined = looped</span><span class="rerun">• = verifier rethink</span></div>
+      <div class="lab-stats" id="labStats"></div>
+      <div class="lab-inspect" id="labInspect"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TIMELINE ================= -->
+<section class="s" id="learning">
+  <div class="wrap">
+    <div class="kicker k-a">Watch it learn</div>
+    <h2 class="reveal">The same prompts, three moments in training</h2>
+    <p class="intro reveal">Drag the slider through training. Early on, the model babbles and the taps are rarely right. Later, the taps catch up with the full model and more characters exit early. The numbers are measured on text the model never saw while training.</p>
+    <div class="panel reveal" id="learnTL">
+      <div class="lab-top"><div class="chips" id="tlModels"></div><button class="btn" id="tlPlay">▶ Play</button></div>
+      <div class="tl-slider"><input type="range" id="tlStep" min="0" max="2" step="1" value="2" aria-label="Training step"><b id="tlStepLabel"></b></div>
+      <div class="lab-stats" id="tlCards"></div>
+      <div class="grid2"><div id="tlSamples" class="tl-samples"></div><svg id="tlCurve" viewBox="0 0 640 220" class="tl-curve" role="img" aria-label="Training loss curve"></svg></div>
     </div>
   </div>
 </section>
@@ -345,6 +409,10 @@ python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</
 <script src="data/traces.js"></script>
 <script src="assets/calc.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/lab.js"></script>
+<script src="data/timeline.js"></script>
+<script src="assets/timeline-ui.js"></script>
 <script>
 // Load the 3D tower (about 600 KB) only when its section comes near the screen.
 (function () {

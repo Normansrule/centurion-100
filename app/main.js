@@ -50,7 +50,7 @@ function jump(id) {
 function menu() {
   const isMac = process.platform === "darwin";
   const sections = [
-    ["3D tower", "tower3d", "T"], ["Block anatomy", "anatomy-s", "1"], ["Layer map", "map", "2"], ["Logit lens", "lens", "3"],
+    ["3D tower", "tower3d", "T"], ["Live lab", "lab", "Shift+L"], ["Block anatomy", "anatomy-s", "1"], ["Layer map", "map", "2"], ["Logit lens", "lens", "3"],
     ["Taps & early exit", "taps", "4"], ["Draft & correct", "correct", "5"], ["Experts", "moe", "6"],
     ["Loop & verifier", "loop", "7"], ["Calculator", "calc", "8"], ["Centurion-X", "x", "9"],
   ];
@@ -59,6 +59,7 @@ function menu() {
     { role: "fileMenu" },
     { label: "Explore", submenu: [{ label: "Top", accelerator: "CmdOrCtrl+0", click: () => jump("top") },
       { label: "Full-screen 3D tower", accelerator: "CmdOrCtrl+Shift+D", click: () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.loadFile(path.join(__dirname, "web", "3d.html")); } },
+      { label: "Guided tour (Learn)", accelerator: "CmdOrCtrl+L", click: () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.loadFile(path.join(__dirname, "web", "learn.html")); } },
       { type: "separator" },
       ...sections.map(([label, id, key]) => ({ label, accelerator: `CmdOrCtrl+${key}`, click: () => jump(id) }))] },
     { role: "viewMenu" },

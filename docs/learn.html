@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Centurion works · a guided tour with worked examples</title>
+<meta name="description" content="Every mechanism of the Centurion-100 transformer explained with real numbers from the trained tiny model.">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="learn">
+<nav class="top">
+  <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26"> Centurion-100</a>
+  <div class="links"><a href="index.html#lab">Live lab</a><a href="3d.html">3D</a><a href="index.html">Explorer</a><a href="https://github.com/Normansrule/centurion-100">GitHub</a></div>
+</nav>
+<div class="learn-wrap">
+  <aside class="learn-toc"><b>Contents</b><a href="#1-the-residual-stream-one-running-summary">1. The residual stream: one running summary</a><a href="#2-reading-text-bytes-embeddings-and-memory-registers">2. Reading text: bytes, embeddings and memory registers</a><a href="#3-three-kinds-of-attention">3. Three kinds of attention</a><a href="#4-mixture-of-experts-128-specialists-8-at-a-time">4. Mixture of Experts: 128 specialists, 8 at a time</a><a href="#5-the-logit-lens-reading-the-guess-at-any-depth">5. The logit lens: reading the guess at any depth</a><a href="#6-taps-confidence-and-early-exit">6. Taps, confidence and early exit</a><a href="#7-draft-and-correct">7. Draft and correct</a><a href="#8-the-loop-block-thinking-twice">8. The loop block: thinking twice</a><a href="#9-the-verifier-am-i-probably-wrong">9. The verifier: "am I probably wrong?"</a><a href="#10-self-speculative-decoding">10. Self-speculative decoding</a><a href="#11-which-layers-matter-ablation">11. Which layers matter? Ablation</a><a href="#12-where-56775-billion-parameters-go">12. Where 567.75 billion parameters go</a><a href="#13-memory-for-262144-tokens-of-context">13. Memory for 262,144 tokens of context</a><a href="#14-the-training-recipe">14. The training recipe</a><a href="#15-centurion-x-compared">15. Centurion-X, compared</a><a href="#16-things-to-try">16. Things to try</a><a class="btn primary" href="index.html#lab">▶ Try it in the Live lab</a></aside>
+  <article class="learn-body">
+<h1 id="how-centurion-works-a-guided-tour-with-worked-examples">How Centurion works: a guided tour with worked examples</h1>
+<p>This guide walks through every mechanism in Centurion-100, the way a teacher would. Each part covers what the mechanism is, why it exists, the exact maths, and a <strong>worked example with real numbers</strong>. The examples come from the trained tiny model in this repo (<code>checkpoints/Centurion-100-tiny.pt</code>, 20 layers, 9.8M parameters). You can reproduce every number with the command shown next to it, or in the <strong>Live lab</strong> on the website, where the same model runs in your browser.</p>
+<blockquote>
+<p><strong>The tiny model and the big one.</strong> The full Centurion-100 has 100 layers and 567.75 billion parameters. The tiny one has 20 layers, and it keeps every mechanism at the same <em>relative</em> depth. Its taps sit at layers 5, 10 and 15 (25, 50 and 75 in the full model) and its correction layers at 6, 11 and 16 (26, 51, 76). Its loop block is layers 12–13 (56–65) and its verifier is at layer 18 (90). Multiply a tiny layer number by 5 to find its place in the big tower.</p>
+</blockquote>
+
+<hr />
+<h2 id="1-the-residual-stream-one-running-summary">1. The residual stream: one running summary</h2>
+<p>Every token carries a vector of numbers through the network: 7,168 numbers in the full model, 128 in the tiny one. This is the <strong>residual stream</strong>. Each layer <em>reads</em> it, computes something, and <em>adds</em> the result back:</p>
+<pre><code>h ← h + Attention(RMSNorm(h))
+h ← h + FeedForward(RMSNorm(h))
+</code></pre>
+<p>Nothing is ever overwritten, so the stream at any depth is a sensible, if incomplete, summary of everything the model has worked out so far. Every "look inside" feature in this project depends on that fact.</p>
+<p><strong>RMSNorm</strong> rescales a vector so its root-mean-square is 1, then multiplies by a learned weight per dimension:</p>
+<pre><code>RMSNorm(x)_i = w_i · x_i / sqrt(mean(x²) + ε)
+</code></pre>
+<p><em>Worked example.</em> For x = (3, −4) the mean of squares is (9 + 16) / 2 = 12.5, whose square root is 3.536. RMSNorm(x) is (0.849, −1.131) before the weights. Centurion computes norms in 32-bit floats even when the rest of the model is in 8-bit, because squaring large numbers in low precision overflows.</p>
+<p>The 100 layers fall into <strong>four stages</strong> of 25. These are labels for teaching, but the logit lens (section 5) shows that they are real:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Layers</th>
+<th>What tends to happen there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A · Perception</td>
+<td>1–25</td>
+<td>spelling, local word shape, which kind of text this is</td>
+</tr>
+<tr>
+<td>B · Composition</td>
+<td>26–50</td>
+<td>putting phrases together, retrieving facts</td>
+</tr>
+<tr>
+<td>C · Reasoning</td>
+<td>51–75</td>
+<td>multi-step dependencies; the loop block lives here</td>
+</tr>
+<tr>
+<td>D · Expression</td>
+<td>76–100</td>
+<td>choosing the exact next token, style, calibration</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-reading-text-bytes-embeddings-and-memory-registers">2. Reading text: bytes, embeddings and memory registers</h2>
+<p>The full model uses a 200,000-entry byte-level BPE vocabulary. The tiny model uses the 256 raw bytes, so "Tokyo" is the five tokens <code>T o k y o</code>. Each token id selects one row of the <strong>embedding</strong> table, multiplied by √d_model (√128 ≈ 11.3) so that its size matches what the layers add later.</p>
+<p>In front of the text, the model places <strong>memory registers</strong>: 64 learned vectors in the full model and 4 in the tiny one. They are not words. Every token can attend to them, even in sliding-window layers that otherwise only see nearby text, so they work as a shared scratchpad. In the Live lab's attention view, the blue <code>regs</code> badge shows how much of a head's attention went to them.</p>
+<h2 id="3-three-kinds-of-attention">3. Three kinds of attention</h2>
+<p>Attention lets a token look back at earlier tokens. Centurion repeats one five-layer pattern 20 times: <strong>sliding, sliding, linear, sliding, global</strong>. That gives 60 sliding, 20 linear and 20 global layers.</p>
+<h3 id="softmax-attention-sliding-and-global">Softmax attention (sliding and global)</h3>
+<p>For each head, the token makes a query q, every earlier token offers a key k and a value v, and the output is a weighted average of the values:</p>
+<pre><code>weights = softmax(q · kᵀ / √d_head)       (only over allowed positions)
+output  = Σ weights_j · v_j
+</code></pre>
+<p>Centurion adds four refinements:</p>
+<ul>
+<li><strong>QK-Norm.</strong> q and k are RMS-normalised before the dot product, so scores cannot blow up during training.</li>
+<li><strong>RoPE.</strong> Positions are encoded by rotating pairs of numbers in q and k by an angle proportional to position. The dot product then depends only on the <em>distance</em> between tokens. Sliding layers use base 10,000. Global layers use base 1,000,000 plus <strong>YaRN</strong> (factor 64): it stretches only the slow-rotating dimensions, so a model trained on 4,096 tokens can read 262,144.</li>
+<li><strong>GQA.</strong> 56 query heads share 8 key/value heads (7 queries per K/V pair). This cuts the memory the cache needs by 7×.</li>
+<li><strong>Output gate.</strong> Each head's output is multiplied by sigmoid(gate · x), so a head can switch itself off for tokens where it has nothing useful to add.</li>
+</ul>
+<p><em>Worked example (one head, three tokens).</em> Suppose the scaled scores for the newest token against tokens 1–3 are (2.0, 0.5, 1.0). Then softmax gives e^2 : e^0.5 : e^1 = 7.39 : 1.65 : 2.72, which normalises to (0.63, 0.14, 0.23). The output is 63% of v₁, 14% of v₂ and 23% of v₃.</p>
+<p><strong>Sliding</strong> layers only allow the last 4,096 positions (64 in the tiny model), plus the registers. <strong>Global</strong> layers allow everything. Sliding layers are cheap and handle local grammar. Global layers handle long-range facts.</p>
+<h3 id="linear-attention-gated-deltanet">Linear attention: gated DeltaNet</h3>
+<p>A DeltaNet layer replaces "look at every past token" with a fixed-size memory matrix S per head (128 × 128). For each new token:</p>
+<pre><code>pred = S · k                        what the memory currently says for this key
+S    ← a · (S − b · k ⊗ pred) + b · k ⊗ v
+out  = S · q
+</code></pre>
+<p><code>a</code> (between 0 and 1) is the <em>decay</em>: how much old memory to keep. <code>b</code> is the <em>write strength</em>. The <code>− b · k ⊗ pred</code> term is the <strong>delta rule</strong>: before writing the new value, remove what the key used to map to, so a key that gets a new value is corrected instead of just piling up.</p>
+<p><em>Worked example (2-dimensional memory).</em> Start with S = 0. With key k = (1, 0), value v = (5, 0), a = 1 and b = 1, pred is 0, so S becomes k ⊗ v and reading with q = (1, 0) gives back (5, 0). Now write the same key with a new value v = (2, 0). Then pred = (5, 0), the delta step removes it, and S · q = (2, 0). Plain linear attention would have returned (7, 0), because it only ever adds.</p>
+<p>The memory cost does not grow with the length of the text: 32 heads × 128 × 128 numbers per layer, whether the context holds ten tokens or 262,144.</p>
+<h2 id="4-mixture-of-experts-128-specialists-8-at-a-time">4. Mixture of Experts: 128 specialists, 8 at a time</h2>
+<p>After attention, every layer except the first three has a <strong>Mixture-of-Experts</strong> feed-forward block. There are 128 small SwiGLU networks ("experts", 44 million parameters each). A router picks 8 of them per token, and one shared expert always runs.</p>
+<pre><code>score_e  = sigmoid(router_e · x)                       for every expert e
+chosen   = top-8 of (score_e + bias_e)                  bias only affects the choice
+weight_e = score_e / Σ_chosen score                     for the chosen 8
+output   = Σ_chosen weight_e · Expert_e(x) + Shared(x)
+SwiGLU(x) = W₂ · (silu(W₁x) ⊙ W₃x)
+</code></pre>
+<p><em>Worked example (4 experts, top-2).</em> Say the router scores are (0.9, 0.2, 0.7, 0.6) and the balancing biases are (0, 0, −0.2, 0). The adjusted scores are (0.9, 0.2, 0.5, 0.6), so experts 1 and 4 are chosen. Their weights use the <em>unbiased</em> scores: 0.9 / 1.5 = 0.6 and 0.6 / 1.5 = 0.4.</p>
+<p><strong>Aux-loss-free balancing.</strong> If a few experts get every token, the rest never learn. Most MoE models add a "balance" loss term, but that term fights the main objective. Centurion instead keeps a running count of how often each expert was chosen. After each step it nudges the bias of busy experts down and of idle experts up, by 0.001. The bias changes <em>which</em> experts are picked but not <em>how much</em> they contribute. A tiny sequence-level balance loss and a router z-loss (which keeps router logits small) are still used as safety nets.</p>
+<p><em>Real numbers.</em> For the prompt "Tokyo is in ", the tiny model's 8 experts in layer 2 were chosen (4, 7, 4, 2, 7, 0, 2, 6) times across the 16 positions. In layer 12 the counts were (1, 6, 3, 8, 3, 4, 5, 2). Load is spread out, and different layers prefer different experts. <code>python -m centurion report checkpoints/Centurion-100-tiny.pt "Tokyo is in "</code></p>
+<p>Only 8 + 1 of 129 experts run per token, so the model has <strong>567.75B</strong> parameters but uses only <strong>53.69B</strong> per token.</p>
+<h2 id="5-the-logit-lens-reading-the-guess-at-any-depth">5. The logit lens: reading the guess at any depth</h2>
+<p>The final layer turns the residual stream into a prediction by applying the final RMSNorm, then the output matrix (the "LM head"), then softmax. The <strong>logit lens</strong> applies that same head to the stream <em>after every layer</em>, which shows the guess taking shape.</p>
+<p><em>Worked example: "Tokyo is in " → next character.</em> The top guess and its probability after each layer:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>1</th>
+<th>2</th>
+<th>3</th>
+<th>4</th>
+<th>5 (TAP-1)</th>
+<th>6</th>
+<th>8</th>
+<th>10 (TAP-2)</th>
+<th>15 (TAP-3)</th>
+<th>20</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Guess</td>
+<td><code>3</code></td>
+<td><code>i</code></td>
+<td><code>t</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+<td><code>J</code></td>
+</tr>
+<tr>
+<td>p</td>
+<td>0.09</td>
+<td>0.15</td>
+<td>0.16</td>
+<td>0.31</td>
+<td>0.92</td>
+<td>0.82</td>
+<td>0.80</td>
+<td>0.99</td>
+<td>1.00</td>
+<td>1.00</td>
+</tr>
+</tbody>
+</table>
+<p>The first layers produce surface noise (<code>3</code>, <code>i</code>, <code>t</code>). By layer 4, still in Stage A, the model has found <strong>J</strong> for Japan, and by layer 10 it is 99% sure. The last ten layers add almost nothing for this token, and that is the waste early exit removes.</p>
+<p><em>A harder token: "12 + 7 = ".</em> The guess never settles. It wobbles between <code>1</code> and <code>2</code> from layer 3 onwards and ends at <code>2</code> with p = 0.61 against <code>1</code> at 0.36. (The right answer, 19, starts with <code>1</code>.) A probability that never firms up is exactly the signal the taps and the verifier learn to read.</p>
+<p><code>python -m centurion lens checkpoints/Centurion-100-tiny.pt "Tokyo is in "</code></p>
+<h2 id="6-taps-confidence-and-early-exit">6. Taps, confidence and early exit</h2>
+<p>A <strong>tap</strong> is a real output head at layers 25, 50 and 75 (5, 10 and 15 in the tiny model). It has its own RMSNorm, shares the LM head, and is trained to predict the next token (<strong>deep supervision</strong>, loss weights 0.10, 0.20 and 0.30). Each tap also has a <strong>confidence head</strong>: one linear layer and a sigmoid. It is trained with a binary target: <em>was this tap's top guess right?</em></p>
+<p><em>Real numbers.</em> The three taps' (confidence, guess, p):</p>
+<table>
+<thead>
+<tr>
+<th>Prompt</th>
+<th>TAP-1 (L5)</th>
+<th>TAP-2 (L10)</th>
+<th>TAP-3 (L15)</th>
+<th>Final</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Tokyo is in "</td>
+<td>0.90 · J · 0.99</td>
+<td>0.98 · J · 1.00</td>
+<td>0.97 · J · 1.00</td>
+<td>J · 1.00</td>
+</tr>
+<tr>
+<td>"The capital of Peru is "</td>
+<td>1.00 · L · 0.99</td>
+<td>0.99 · L · 1.00</td>
+<td>0.99 · L · 1.00</td>
+<td>L · 1.00</td>
+</tr>
+<tr>
+<td>"12 + 7 = "</td>
+<td><strong>0.18</strong> · 1 · 0.57</td>
+<td><strong>0.53</strong> · 1 · 0.66</td>
+<td><strong>0.63</strong> · 2 · 0.61</td>
+<td>2 · 0.61</td>
+</tr>
+</tbody>
+</table>
+<p>The confidence heads are <em>calibrated</em>: high where the answer is easy and right, low on the sum the model gets wrong. A confidence head is not the same as the tap's own top probability. On "12 + 7 = ", TAP-1 gives <code>1</code> 57% probability but only 18% confidence, because it has learned that its arithmetic guesses are often wrong.</p>
+<p><strong>Early exit.</strong> When generating, try the taps in order. If a tap's confidence beats its threshold (TAP-2: 0.95, TAP-3: 0.90; TAP-1 is disabled by default), take its answer and skip the remaining layers.</p>
+<p><em>Worked example.</em> Generating 30 characters after "The capital of France is" gives " Paris.\nThe capital of India i". TAP-2 answered 24 of the 30 characters, TAP-3 one, and the full model five. That skips <strong>39.5%</strong> of all layer computations, and the text is identical to running the full model every time. <code>python -m centurion generate checkpoints/Centurion-100-tiny.pt "The capital of France is" -n 30</code></p>
+<h2 id="7-draft-and-correct">7. Draft and correct</h2>
+<p>Right after each tap comes a <strong>correction layer</strong> (26, 51 and 76). It receives the tap's draft as extra input, so later layers can fix the draft instead of rebuilding it from scratch.</p>
+<pre><code>top-16 of the tap's probabilities → renormalise → p₁..p₁₆
+e_draft = Σ pᵢ · Embedding(tokenᵢ) · √d_model             a &quot;soft&quot; token
+inject  = sigmoid(g) · W · [e_draft, confidence]
+h ← h + inject                                           (text positions only, not registers)
+</code></pre>
+<p>The scalar gate g starts at −4, so sigmoid(g) ≈ 0.018: at the start of training the draft path is almost closed and cannot disrupt learning. The model opens it only if the draft helps.</p>
+<p><em>Real numbers.</em> After training, the three gates are <strong>0.049, 0.041 and 0.066</strong>: two to four times wider than at the start. The model learned to use the draft, and leaned on it most in the last correction layer, where drafts are best. In the Live lab, untick <em>Draft-and-correct</em> to run without it.</p>
+<h2 id="8-the-loop-block-thinking-twice">8. The loop block: thinking twice</h2>
+<p>Layers 56–65 (12–13 in the tiny model) form a <strong>loop block</strong>: the same ten layers can run up to two times (three in Centurion-X), sharing weights. A learned <strong>pass embedding</strong> is added on entry so the layers know which pass they are on. At the end of each pass, a <strong>halting head</strong> (RMSNorm → linear → sigmoid) gives the probability that another pass is <em>not</em> needed. If it is below 0.5, the model goes round again.</p>
+<p>Each extra pass costs 5.21B more active parameters per token (10 layers' worth) but adds no stored parameters. Training uses a random 1 or 2 passes so both paths learn, plus a small <em>ponder</em> cost on extra passes, so looping is used when it pays.</p>
+<p><em>Real numbers.</em> The halting head said 0.9986 ("done") for "Tokyo is in " and 0.87 for "12 + 7 = ". For the very short prompt "a" it said "go again", and the model ran two passes.</p>
+<h2 id="9-the-verifier-am-i-probably-wrong">9. The verifier: "am I probably wrong?"</h2>
+<p>At layer 90 (18), a <strong>verifier head</strong> reads the stream and outputs a probability that the model's <em>final</em> answer will be wrong. During training its target is exactly that: did the final top-1 miss the true next token?</p>
+<p>At generation time: if the verifier's risk is above 0.5 and the loop has passes to spare, rerun the token with the most loop passes.</p>
+<p><em>Worked example: "12 + 7 = ".</em> The full trace of the first five generated characters:</p>
+<table>
+<thead>
+<tr>
+<th>Char</th>
+<th>From</th>
+<th>Loop passes</th>
+<th>Verifier risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2</code></td>
+<td>full model</td>
+<td>1</td>
+<td>0.22</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>full model, <strong>rerun</strong></td>
+<td>2</td>
+<td><strong>0.85</strong></td>
+</tr>
+<tr>
+<td><code>.</code></td>
+<td>TAP-2</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>⏎</code></td>
+<td>TAP-2</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>T</code></td>
+<td>full model, rerun</td>
+<td>2</td>
+<td>0.68</td>
+</tr>
+</tbody>
+</table>
+<p>The model writes "25.", which is wrong (12 + 7 = 19). The verifier flagged the <code>5</code> at 85% risk, and the extra pass did not fix it. A 9.8M-parameter model trained for an hour cannot really add. The educational point is that the model <strong>knew it was on thin ice</strong>, while "Paris" came out with 0.05% risk. A user interface can show this as a warning, which most language models cannot do.</p>
+<h2 id="10-self-speculative-decoding">10. Self-speculative decoding</h2>
+<p>Big models are slow because every token needs a full pass. <strong>Speculative decoding</strong> lets a cheap model draft several tokens and the big model check them all in <em>one</em> pass, keeping only the drafts it agrees with. Centurion needs no second model: the first half of itself, ending at TAP-2, is the drafter.</p>
+<pre><code>repeat:
+  draft 4 tokens with layers 1..50 (stop at TAP-2)
+  run the full model once on prompt + drafts
+  accept drafts while they match the full model's choice; add the full model's next token
+</code></pre>
+<p>The output is <strong>exactly</strong> what the full model alone would write. Only the speed changes.</p>
+<p><em>Real numbers.</em> On "The capital of France is", 97.2% of drafts were accepted, and each full pass produced 4.89 characters instead of 1. <code>python -m centurion speculate checkpoints/Centurion-100-tiny.pt "The capital of France is"</code></p>
+<h2 id="11-which-layers-matter-ablation">11. Which layers matter? Ablation</h2>
+<p>To ablate a layer is to skip it and measure how much worse the loss gets. On "The capital of Japan is Tokyo. 3 times 4 is 12.":</p>
+<table>
+<thead>
+<tr>
+<th>Layer skipped</th>
+<th>1</th>
+<th>2</th>
+<th>5</th>
+<th>8</th>
+<th>13</th>
+<th>11</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Loss increase</td>
+<td><strong>+3.94</strong></td>
+<td>+0.71</td>
+<td>+0.07</td>
+<td>+0.07</td>
+<td>+0.07</td>
+<td>+0.06</td>
+</tr>
+</tbody>
+</table>
+<p>Layer 1, the only dense layer, does the heavy lifting of turning bytes into features. After layer 2, no single layer is critical: the residual stream is redundant, because many layers each add a little. That robustness is also why early exit works. <code>python -m centurion ablate checkpoints/Centurion-100-tiny.pt "..."</code>. In the Live lab, choose <em>Ablate → Skip layer 1</em> and watch the text fall apart.</p>
+<h2 id="12-where-56775-billion-parameters-go">12. Where 567.75 billion parameters go</h2>
+<p><code>python -m centurion info</code> prints this breakdown, computed exactly. A test checks that the same counter matches PyTorch's real parameter count to the last digit on the tiny presets.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Parameters</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Experts</td>
+<td>551.07B</td>
+<td>97 MoE layers × 129 experts × 3 × 7,168 × 2,048</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td>12.37B</td>
+<td>q, k, v, o, gates and DeltaNet projections over 100 layers</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td>2.87B</td>
+<td>200,000 × 7,168 in, and the same out (untied)</td>
+</tr>
+<tr>
+<td>Dense FFN</td>
+<td>1.19B</td>
+<td>layers 1–3, hidden 18,432</td>
+</tr>
+<tr>
+<td>Taps, correction, verifier, loop</td>
+<td>154M</td>
+<td>small heads</td>
+</tr>
+<tr>
+<td>Routers</td>
+<td>89M</td>
+<td>97 × 128 × 7,168</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>567.75B</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>Active per token</td>
+<td><strong>53.69B</strong></td>
+<td>9 of 129 experts, plus everything that isn't an expert</td>
+</tr>
+<tr>
+<td>Per extra loop pass</td>
+<td>+5.21B</td>
+<td>10 more layers</td>
+</tr>
+<tr>
+<td>MTP heads (training only)</td>
+<td>1.23B</td>
+<td>2 small blocks predicting t+2 and t+3</td>
+</tr>
+</tbody>
+</table>
+<p><em>Worked example: one expert.</em> W₁ and W₃ are 7,168 × 2,048 and W₂ is 2,048 × 7,168, so 3 × 14.68M = 44.04M parameters. 129 experts × 97 layers × 44.04M = 551.07B.</p>
+<h2 id="13-memory-for-262144-tokens-of-context">13. Memory for 262,144 tokens of context</h2>
+<p>While generating, a model keeps the keys and values of every past token: the <strong>KV cache</strong>. At FP8 (1 byte per number):</p>
+<table>
+<thead>
+<tr>
+<th>Layer kind</th>
+<th>Per layer</th>
+<th>× layers</th>
+<th>Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Global</td>
+<td>262,144 tokens × 2 × 8 heads × 128 = 537 MB</td>
+<td>20</td>
+<td><strong>10.74 GB</strong></td>
+</tr>
+<tr>
+<td>Sliding</td>
+<td>only the last 4,096 tokens = 8.4 MB</td>
+<td>60</td>
+<td>503 MB</td>
+</tr>
+<tr>
+<td>Linear (DeltaNet)</td>
+<td>32 × 128 × 128 state, BF16 = 1 MB</td>
+<td>20</td>
+<td>21 MB</td>
+</tr>
+</tbody>
+</table>
+<p>The global layers cost 95% of the memory, which is why Centurion-X compresses exactly those.</p>
+<h2 id="14-the-training-recipe">14. The training recipe</h2>
+<p>The training code is in <code>centurion/train.py</code> and the loss in <code>centurion/losses.py</code>.</p>
+<ul>
+<li><strong>Loss.</strong> The final cross-entropy, plus three tap losses (0.10, 0.20, 0.30), which fade out over the last 20% of training so the taps don't compete with the final layer at the end. It also has MTP (0.10), the verifier BCE (0.05), the tap-confidence BCEs, the halting BCE plus a ponder cost, and the MoE balance and z-losses.</li>
+<li><strong>Optimisers.</strong> Muon for 2-D weight matrices: momentum, then Newton–Schulz iterations that orthogonalise the update so every direction learns at a similar rate. AdamW handles embeddings, norms and gates.</li>
+<li><strong>Schedule.</strong> Warm-up, then <strong>WSD</strong>: a long flat learning rate, then a short decay. A run can be extended without restarting.</li>
+<li><strong>Safety.</strong> Gradient clipping at 1.0. If the loss goes NaN, or jumps above 1.5× its running average, the model rolls back to its last good weights and skips that batch.</li>
+<li><strong>Initialisation.</strong> Output projections use std 0.02 / √(2 × layers), so 100 residual additions don't snowball.</li>
+</ul>
+<p>The tiny models trained for 1,700 steps on a laptop-class CPU. That took about an hour each, on 40,000 lines of synthetic text: capitals, colours, animals, counting, the alphabet, times tables, two-digit sums, and a short description of Centurion itself.</p>
+<h2 id="15-centurion-x-compared">15. Centurion-X, compared</h2>
+<p>Centurion-X keeps the same parameter budget (567.64B, 53.58B active) and changes five things:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Centurion-100</th>
+<th>Centurion-X</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Experts</td>
+<td>128 × 2,048 wide, top-8</td>
+<td>256 × 1,024, top-16, 2 shared</td>
+<td>finer-grained mixtures for the same compute</td>
+</tr>
+<tr>
+<td>Global-layer cache</td>
+<td>full K and V (2,048 numbers / token)</td>
+<td>a 512-number latent</td>
+<td>3.5× less long-context memory (3.21 GB)</td>
+</tr>
+<tr>
+<td>Residual streams</td>
+<td>1</td>
+<td>2 (hyper-connections)</td>
+<td>layers can keep separate "tracks"</td>
+</tr>
+<tr>
+<td>Late layers</td>
+<td>every token</td>
+<td>Mixture-of-Depths: a router lets easy tokens skip</td>
+<td>compute where it is needed</td>
+</tr>
+<tr>
+<td>Loop passes</td>
+<td>up to 2</td>
+<td>up to 3</td>
+<td>more thinking for the hardest tokens</td>
+</tr>
+<tr>
+<td>Tap self-distillation</td>
+<td>–</td>
+<td>taps also learn from the final layer's probabilities</td>
+<td>better drafts, so more early exits</td>
+</tr>
+</tbody>
+</table>
+<h2 id="16-things-to-try">16. Things to try</h2>
+<p>All of these can be done in the Live lab on the website or in the desktop app, without installing anything.</p>
+<ol>
+<li><strong>Find an easy token and a hard one.</strong> Run "count: 41 42 " and "12 + 7 = ". Click each character and compare the tap confidences.</li>
+<li><strong>Break the model.</strong> Choose <em>Ablate → Skip layer 1</em>. Then try skipping layer 12, inside the loop. Which hurts more, and why?</li>
+<li><strong>Turn off early exit</strong> and check that the text does not change, only the speed. Then lower <em>Exit confidence</em> to 0.6 and watch errors creep in.</li>
+<li><strong>Force the loop.</strong> Set <em>Loop passes</em> to 2 on "12 + 7 = ". Does thinking twice help this model? (Honestly: not much. It is tiny.)</li>
+<li><strong>Watch attention.</strong> On "The capital of Peru is ", open the attention view for the global layers and look for a head that looks back at "Peru" (or at the registers instead).</li>
+<li><strong>Speculative decoding.</strong> Compare the acceptance rate on "The capital of France is" with "abc: fghi". Which text is easier for the first half of the model to predict?</li>
+<li><strong>Compare the models.</strong> Press <em>Compare both models</em> and see whether Centurion-X's finer experts change where tokens exit.</li>
+<li><strong>Read the code.</strong> <code>docs/assets/engine.js</code> is a line-by-line JavaScript port of <code>centurion/model.py</code>. A test checks that the two agree to 0.002 on every output.</li>
+</ol>
+  </article>
+</div>
+<script>
+// Highlight the section being read in the sidebar.
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.learn-toc a[href^="#"]'));
+  var heads = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  function on() {
+    var y = window.scrollY + 120, k = 0;
+    heads.forEach(function (h, i) { if (h && h.offsetTop <= y) k = i; });
+    links.forEach(function (a, i) { a.classList.toggle('on', i === k); });
+  }
+  window.addEventListener('scroll', on, { passive: true }); on();
+})();
+</script>
+</body>
+</html>

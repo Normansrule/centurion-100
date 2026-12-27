@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import sys
 
@@ -123,6 +124,12 @@ def cmd_export(a):
     export(a.ckpt, a.out)
 
 
+def cmd_webexport(a):
+    from .webexport import export_web
+    path = export_web(a.ckpt, a.out, a.steps)
+    print(f"wrote {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="centurion", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -138,6 +145,9 @@ def main(argv=None):
         s.add_argument("-n", type=int, default=60); s.add_argument("--temperature", type=float, default=0.0)
         s.set_defaults(f=fn)
     s = sub.add_parser("export"); s.add_argument("ckpt"); s.add_argument("--out", default="docs/data/traces.json"); s.set_defaults(f=cmd_export)
+    s = sub.add_parser("webexport", help="write the weights as docs/data/model-<name>.js for the in-browser lab")
+    s.add_argument("ckpt"); s.add_argument("--out", default=None); s.add_argument("--steps", type=int, default=None)
+    s.set_defaults(f=cmd_webexport)
     a = p.parse_args(argv)
     a.f(a)
 

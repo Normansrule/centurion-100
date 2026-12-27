@@ -83,6 +83,8 @@ Refresh the website data and README animations from your own trained model:
 cd ~/centurion-100 && source ~/centurion-venv/bin/activate
 python -m centurion export checkpoints/Centurion-100-tiny.pt   # → docs/data/traces.json + traces.js
 python scripts/make_media.py                                   # → media/*.svg
+python -m centurion webexport checkpoints/Centurion-100-tiny.pt --steps 1700   # → docs/data/model-*.js for the Live lab
+pip install markdown && python scripts/make_learn.py           # GUIDE.md → docs/learn.html
 ```
 
 ## 6. Preview the website locally

@@ -19,7 +19,7 @@ export const SPEC = {
   loop: [56, 65],
   verifier: 90,
   mtp: 2,
-  experts: 16, // drawn per layer (the real model has 256, top-8 + 1 shared)
+  experts: 16, // drawn per layer (the real model has 128, top-8 + 1 shared)
 };
 
 const COL = {
@@ -35,13 +35,13 @@ export const MILESTONES = [
   { t: 'Spec → config', d: 'every number', s: 'done' },
   { t: 'Full model code', d: 'PyTorch, all parts', s: 'done' },
   { t: 'Exact size', d: '567.75B / 53.69B', s: 'done' },
-  { t: 'Tests + CI', d: '10 / 10 passing', s: 'done' },
+  { t: 'Tests + CI', d: '12 / 12 passing', s: 'done' },
   { t: 'Tiny model trained', d: '1,700 CPU steps', s: 'done' },
-  { t: 'Showcase tools', d: 'lens · exit · spec', s: 'done' },
-  { t: 'Website', d: 'built, 11 sections', s: 'done' },
+  { t: 'Centurion-X tiny', d: 'trained, 1,700 steps', s: 'done' },
+  { t: 'Runs in the browser', d: 'Live lab, JS engine', s: 'done' },
+  { t: 'Website + guide', d: '3D, lab, Learn page', s: 'done' },
   { t: 'Desktop app', d: 'v1.0.0 · 3 OSes', s: 'done' },
   { t: 'Site live', d: 'needs Pages switch', s: 'wait' },
-  { t: 'Centurion-X tiny', d: 'not trained yet', s: 'todo' },
   { t: 'Full 567B training', d: 'needs a GPU cluster', s: 'out' },
 ];
 const STATUS_COL = { done: COL.D, wait: COL.A, todo: COL.muted, out: 0x4a5070 };
@@ -76,7 +76,7 @@ const glowMat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, tra
 
 // ---------------------------------------------------------------- scene builders
 function buildTower(root) {
-  const parts = { slabs: [], tiles: null, tileLayers: [], rail: null, particles: [], loopDot: null, tapHeads: [], verifier: null, labels: [] };
+  const parts = { tapLabels: [], verLabel: null, slabs: [], tiles: null, tileLayers: [], rail: null, particles: [], loopDot: null, tapHeads: [], verifier: null, labels: [] };
   const geoms = {
     global: new THREE.BoxGeometry(W.global, H, W.global * 0.62),
     sliding: new THREE.BoxGeometry(W.sliding, H, W.sliding * 0.62),
@@ -158,7 +158,7 @@ function buildTower(root) {
     ]);
     root.add(new THREE.Mesh(new THREE.TubeGeometry(back, 40, 0.022, 8), glowMat(COL.red, 0.9)));
     const lb = label(`TAP-${i + 1} · L${l}`, { sub: `early exit + draft → L${SPEC.corrections[i]}`, color: '#f5d48a', height: 0.5 });
-    lb.position.set(hx + 0.55, y + 0.05, 0); lb.center.set(0, 0.5); root.add(lb); parts.labels.push(lb);
+    lb.position.set(hx + 0.55, y + 0.05, 0); lb.center.set(0, 0.5); root.add(lb); parts.labels.push(lb); parts.tapLabels.push(lb);
   });
 
   // Loop block: a ring on the left that sends L65's output back into L56.
@@ -185,7 +185,7 @@ function buildTower(root) {
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x1d4a36, emissive: COL.D, emissiveIntensity: 0.9, metalness: 0.3, roughness: 0.2, flatShading: true }));
   gem.position.set(RAIL_X + 1.6, vy, 0); root.add(gem); parts.verifier = gem;
   const vl = label('VERIFIER · L90', { sub: '"am I probably wrong?" → rerun', color: '#4ef0a0', height: 0.5 });
-  vl.position.set(RAIL_X + 2.05, vy, 0); vl.center.set(0, 0.5); root.add(vl); parts.labels.push(vl);
+  vl.position.set(RAIL_X + 2.05, vy, 0); vl.center.set(0, 0.5); root.add(vl); parts.labels.push(vl); parts.verLabel = vl;
 
   // Stage labels on the left, plus the ends of the stack.
   const stageNames = ['A · Perception', 'B · Composition', 'C · Reasoning', 'D · Expression'];
@@ -249,6 +249,7 @@ const VIEWS = {
     top: { pos: [8.5, 20.5, 12.5], target: [1.2, 13.6, 0] },
     base: { pos: [8, 1.5, 10], target: [0.5, 2.4, 0] },
     spin: { pos: [10, 11, 29], target: [0, 8.0, 0] },
+    think: { pos: [14, 10.4, 36], target: [1.9, 7.4, 0] },
   },
   progress: {
     front: { pos: [0, 7.8, 19], target: [0, 2.5, 0] },
@@ -321,7 +322,33 @@ export function mount(container, opts = {}) {
   // Deterministic pseudo-random so stills and GIF frames are reproducible.
   const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
+  // ---- live mode: replay one real token from the in-browser model
+  let live = null;
+  const relabel = (sprite, text, o) => {
+    const n = label(text, o); sprite.material.map.dispose(); sprite.material.dispose();
+    sprite.material = n.material; sprite.scale.copy(n.scale);
+  };
+  const answer = label(' ', { height: 0.9 }); answer.position.set(RAIL_X + 1.0, TOP + 0.25, 0); answer.center.set(0, 0.5); answer.visible = false; archRoot.add(answer);
+  const gemBase = arch.verifier.material.emissive.clone();
+  function playToken(st) {
+    const F = SPEC.layers / st.nLayers;
+    live = Object.assign({}, st, { t0: t, F, stop: st.source === 'FINAL' ? SPEC.layers : st.exitLayer * F });
+    st.taps.forEach((tp, i) => {
+      const used = st.source === `TAP-${i + 1}`;
+      relabel(arch.tapLabels[i], `TAP-${i + 1} guesses “${tp.token}”`, { sub: `confidence ${(tp.conf * 100).toFixed(1)}%` + (used ? ' · ANSWERED' : ''), color: used ? '#ffffff' : '#f5d48a', height: 0.5 });
+    });
+    for (let i = st.taps.length; i < arch.tapLabels.length; i++) relabel(arch.tapLabels[i], `TAP-${i + 1} · skipped`, { sub: 'the model already answered', color: '#5d6480', height: 0.5 });
+    if (st.risk == null) relabel(arch.verLabel, 'VERIFIER · skipped', { sub: 'exited before layer 90', color: '#5d6480', height: 0.5 });
+    else relabel(arch.verLabel, `VERIFIER · risk ${(st.risk * 100).toFixed(0)}%`, { sub: st.rerun ? 'too risky → thought again' : st.risk > 0.5 ? 'flags this answer' : 'looks fine', color: st.risk > 0.5 ? '#ff5c7a' : '#4ef0a0', height: 0.5 });
+    arch.verifier.material.emissive.setHex(st.risk == null ? 0x30354a : st.risk > 0.5 ? COL.red : COL.D);
+    const tokenCol = { 'TAP-1': '#ffb547', 'TAP-2': '#3fd3ff', 'TAP-3': '#c77dff', FINAL: '#4ef0a0' }[st.source];
+    relabel(answer, `next: “${st.token}”`, { sub: st.source === 'FINAL' ? `full model · ${st.passes} loop pass${st.passes > 1 ? 'es' : ''}` : `${st.source} · stopped at layer ${st.exitLayer * F} of 100`, color: tokenCol, height: 0.9 });
+    answer.visible = true;
+  }
+  function clearLive() { live = null; answer.visible = false; arch.loopDot.visible = true; arch.verifier.material.emissive.copy(gemBase); }
+
   function animate(time) {
+    if (live) return animateLive(time);
     // Tokens climb the residual stream.
     arch.particles.forEach((p) => { const f = (p.userData.phase + time * 0.06) % 1; p.position.set(RAIL_X, 0.4 + f * (TOP), 0); p.scale.setScalar(0.7 + 0.5 * Math.sin(f * Math.PI)); });
     // A wave of activity climbs the slabs.
@@ -354,6 +381,33 @@ export function mount(container, opts = {}) {
     prog.items.forEach(({ cap, m, i }) => { if (m.s === 'wait') cap.scale.setScalar(1 + 0.12 * Math.sin(time * 4)); });
   }
 
+  function animateLive(time) {
+    const lp = Math.min(1, Math.max(0, (time - live.t0) / 1.4)), wave = lp * live.stop;
+    arch.particles.forEach((p) => { const f = (p.userData.phase + time * 0.06) % 1, y = f * (yOf(live.stop) - 0.4); p.position.set(RAIL_X, 0.4 + y, 0); p.scale.setScalar(0.6 + 0.4 * Math.sin(f * Math.PI)); });
+    arch.slabs.forEach((s) => {
+      const L = s.userData.layer, d = Math.abs(L - wave);
+      s.material.emissiveIntensity = L > live.stop ? 0.03 : L <= wave ? 0.3 + Math.max(0, 1 - d / 3) * 0.9 : 0.1;
+    });
+    arch.tileLayers.forEach((L, i) => {
+      const tl = Math.ceil(L / live.F), picks = live.experts[tl] || [], E = live.nExperts, per = SPEC.experts / E;
+      for (let e = 0; e < SPEC.experts; e++) {
+        const pk = picks.find((x) => Math.floor(e / per) === x[0]);
+        if (pk && L <= wave) cTile.setHex(COL[stageOf(L)]).multiplyScalar(0.5 + 1.6 * pk[1]); else cTile.copy(cOff);
+        arch.tiles.setColorAt(i * SPEC.experts + e, cTile);
+      }
+    });
+    arch.tiles.instanceColor.needsUpdate = true;
+    arch.tapHeads.forEach((h, i) => {
+      const tp = live.taps[i], reached = SPEC.taps[i] <= wave;
+      h.scale.setScalar(!tp || !reached ? 0.7 : 0.8 + tp.conf * 0.7 + (live.source === `TAP-${i + 1}` ? 0.25 * Math.sin(time * 6) : 0));
+    });
+    const loopOn = wave >= SPEC.loop[1];
+    const lf = (time * 0.35 * Math.max(1, live.passes || 1)) % 1; arch.loopDot.position.copy(arch.loopDot.userData.curve.getPointAt(lf));
+    arch.loopDot.visible = loopOn;
+    arch.verifier.rotation.y = time * 0.9; arch.verifier.rotation.x = 0.3;
+    answer.material.opacity = lp;
+  }
+
   function resize() {
     const w = container.clientWidth || 800, h = container.clientHeight || 500;
     renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
@@ -374,7 +428,7 @@ export function mount(container, opts = {}) {
   if (o.loop !== false) raf = requestAnimationFrame(loop);
 
   return {
-    setMode, setView,
+    setMode, setView, playToken, clearLive,
     play() { playing = true; }, pause() { playing = false; },
     get playing() { return playing; },
     setAutoRotate(v) { controls.autoRotate = v; },

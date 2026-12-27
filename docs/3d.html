@@ -16,7 +16,17 @@
   .seg button { background: none; border: 0; color: var(--muted); font: 600 13px var(--sans); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
   .seg button.on { background: var(--panel2); color: var(--text); }
   .hint { position: fixed; left: 16px; bottom: 14px; color: var(--muted); font-size: 13px; z-index: 2; }
-  body.still .hud, body.still .hint { display: none; }
+  body.still .hud, body.still .hint, body.still .think { display: none; }
+  .think { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(760px, 94vw); z-index: 2; background: rgba(13,15,24,.86); border: 1px solid var(--line); border-radius: 16px; padding: 12px; backdrop-filter: blur(10px); }
+  .think form { display: flex; gap: 8px; }
+  .think input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: 500 .95rem var(--mono); }
+  .think button { background: var(--d); color: #062014; border: 0; border-radius: 10px; padding: 0 16px; font: 700 .9rem var(--sans); cursor: pointer; }
+  .think button:disabled { opacity: .5; }
+  .think .txt { font: 500 1.05rem/1.7 var(--mono); white-space: pre-wrap; margin-top: 8px; max-height: 5.2em; overflow: auto; }
+  .think .txt:empty { display: none; }
+  .think .st { color: var(--muted); font-size: .8rem; margin-top: 6px; }
+  .src-TAP-1 { color: var(--a); } .src-TAP-2 { color: var(--b); } .src-TAP-3 { color: var(--c); } .src-FINAL { color: var(--d); }
+  .hint { bottom: auto; top: 64px; }
 </style>
 </head>
 <body>
@@ -28,7 +38,13 @@
   <div class="seg"><button id="play">⏸ Pause</button><button id="spin">⟳ Spin on</button></div>
 </div>
 <div class="hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+<div class="think" id="think">
+  <form id="thinkForm"><input id="thinkIn" value="The capital of France is" spellcheck="false" aria-label="Prompt"><button id="thinkGo">▶ Think in 3D</button></form>
+  <div class="txt" id="thinkTxt"></div>
+  <div class="st" id="thinkSt">Runs the trained tiny model on this device and replays each character through the tower: real taps, real experts, real verifier.</div>
+</div>
 <script src="assets/tower3d.js"></script>
+<script src="assets/engine.js"></script>
 <script>
 (function () {
   var q = new URLSearchParams(location.search);
@@ -40,6 +56,39 @@
     pixelRatio: still ? Number(q.get('dpr') || 1) : Math.min(2, window.devicePixelRatio || 1)
   });
   window.__ctl = ctl; window.__ready = true;
+
+  // ---- replay real tokens from the in-browser model
+  var thinking = false;
+  function loadModel() {
+    return new Promise(function (res, rej) {
+      if ((window.CENTURION_MODELS || {})['centurion-100-tiny']) return res(CenturionEngine.load('centurion-100-tiny'));
+      var s = document.createElement('script'); s.src = 'data/model-centurion-100-tiny.js';
+      s.onload = function () { res(CenturionEngine.load('centurion-100-tiny')); }; s.onerror = rej; document.body.appendChild(s);
+    });
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  document.getElementById('thinkForm').onsubmit = async function (e) {
+    e.preventDefault(); if (thinking) return; thinking = true;
+    var go = document.getElementById('thinkGo'), txt = document.getElementById('thinkTxt'), st = document.getElementById('thinkSt');
+    go.disabled = true; st.textContent = 'Loading the model (about 14 MB, once)…';
+    if (mode !== 'architecture') document.querySelector('#modes button[data-mode=architecture]').click();
+    ctl.setView('think'); ctl.setAutoRotate(false); spin = false; document.getElementById('spin').textContent = '⟳ Spin off';
+    try {
+      var m = await loadModel(), prompt = document.getElementById('thinkIn').value || ' ';
+      txt.innerHTML = ''; var p = document.createElement('span'); p.style.color = 'var(--muted)'; p.textContent = prompt; txt.appendChild(p);
+      for await (var s of m.generate(prompt, { maxNew: 24, record: true })) {
+        var ex = {};
+        (s.trace ? s.trace.layers : []).forEach(function (l) { if (l && l.experts && l.pass === 1) ex[l.layer] = l.experts.map(function (x) { return [x.expert, x.weight]; }); });
+        ctl.playToken({ token: s.token, source: s.source, exitLayer: s.layers, nLayers: m.cfg.n_layers, taps: s.taps.map(function (t) { return { conf: t.conf, token: t.top[0].token }; }),
+          risk: s.risk, rerun: s.rerun, passes: s.passes, experts: ex, nExperts: m.cfg.n_experts });
+        var sp = document.createElement('span'); sp.className = 'src-' + s.source; sp.textContent = s.token === '␣' ? ' ' : s.token === '⏎' ? '⏎' : s.token; txt.appendChild(sp); txt.scrollTop = 1e6;
+        st.textContent = '“' + s.token + '” came from ' + (s.source === 'FINAL' ? 'the full model' : s.source + ' at layer ' + s.layers * 5 + ' of 100') + '. Colours: TAP-2 blue, TAP-3 purple, full model green.';
+        await wait(1700);
+      }
+      st.textContent = 'Done. Drag to look around, or type another prompt.';
+    } catch (err) { st.textContent = 'Could not run the model: ' + err.message; }
+    go.disabled = false; thinking = false;
+  };
   var mode = q.get('mode') || 'architecture';
   function mark(id, attr, val) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.classList.toggle('on', b.dataset[attr] === val); }); }
   mark('modes', 'mode', mode);
