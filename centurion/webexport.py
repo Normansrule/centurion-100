@@ -75,3 +75,41 @@ def export_web(ckpt: str, out: str | None = None, steps: int | None = None, quan
         f.write(json.dumps(dict(meta, b64=base64.b64encode(blob).decode())))
         f.write(";\n")
     return out
+
+
+def load_web(path_or_name: str):
+    """Rebuild a CenturionModel from a docs/data/model-<name>.js file.
+
+    The trained tiny models ship inside the website, so this lets anyone use
+    them from Python without training: ``load_web("centurion-100-tiny")``.
+    int8 matrices are dequantised, so outputs match the browser exactly and
+    PyTorch's original float weights to within a fraction of a percent.
+    """
+    from .config import CenturionConfig, PRESETS
+    from .model import CenturionModel
+
+    path = path_or_name
+    if not path.endswith(".js"):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(root, "docs", "data", f"model-{path_or_name.lower()}.js")
+    text = open(path, encoding="utf-8").read()
+    pack = json.loads(text[text.index("= {") + 2: text.rstrip().rstrip(";").rindex("}") + 1])
+    blob = base64.b64decode(pack["b64"])
+    name = pack["config"]["name"]
+    base = PRESETS[name.lower()]()          # full config (fields the export left out)
+    conf = {k: (tuple(v) if isinstance(v, list) else v) for k, v in pack["config"].items()}
+    cfg = CenturionConfig(**{**base.to_dict(), **conf})
+    model = CenturionModel(cfg)
+    state = model.state_dict()
+    for name_, shape, kind, off, soff in pack["tensors"]:
+        n = int(np.prod(shape))
+        if kind == "f32":
+            a = np.frombuffer(blob, "<f4", n, off).reshape(shape)
+        else:
+            q = np.frombuffer(blob, np.int8, n, off).reshape(shape).astype(np.float32)
+            a = q * np.frombuffer(blob, "<f4", shape[0], soff)[:, None]
+        state[name_] = torch.from_numpy(a.copy()).to(state[name_].dtype)
+    model.load_state_dict(state)            # MTP heads keep their (unused) initial weights
+    model.eval()
+    model.steps = pack.get("steps")
+    return model

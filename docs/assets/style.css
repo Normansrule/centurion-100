@@ -349,3 +349,32 @@ footer { padding: 50px 0 70px; color: var(--muted); font-size: .85rem; text-alig
 
 nav.top .brand { white-space: nowrap; }
 @media (max-width: 1320px) { nav.top .links { gap: 12px; font-size: .84rem; } }
+
+/* ---------- Head atlas ---------- */
+.at-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.at-key { display: inline-flex; align-items: center; gap: 6px; font: .8rem var(--sans); color: var(--text); background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+.at-key i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.at-key b { color: var(--muted); font-weight: 600; }
+.at-key.on { border-color: var(--text); } .at-key.dim { opacity: .45; }
+.at-wrap { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 22px; align-items: start; }
+.at-row { display: flex; align-items: center; gap: 5px; height: 24px; }
+.at-l { font: .72rem var(--mono); color: var(--muted); width: 30px; }
+.at-kind { font: .68rem var(--mono); color: var(--muted); margin-left: 4px; }
+.at-cell { width: 34px; height: 19px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; padding: 0; transition: transform .15s; }
+.at-cell:hover { transform: scale(1.12); } .at-cell.on { border-color: #fff; box-shadow: 0 0 12px #fff6; }
+.at-delta { font: .7rem var(--mono); color: #5b6280; border: 1px dashed #2a3048; border-radius: 5px; padding: 1px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.at-title { display: flex; align-items: center; gap: 8px; } .at-title i { width: 12px; height: 12px; border-radius: 3px; }
+.at-side h3 { margin: 6px 0 2px; }
+.at-bars { display: grid; gap: 5px; margin: 10px 0; }
+.at-bar { display: grid; grid-template-columns: 74px 1fr 40px 80px; gap: 8px; align-items: center; font: .78rem var(--mono); }
+.at-bar > div { position: relative; height: 10px; background: #1b2033; border-radius: 5px; overflow: visible; }
+.at-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+.at-bar em { position: absolute; top: -3px; width: 2px; height: 16px; background: #fff9; }
+.at-bar small { color: var(--muted); }
+#atHeat { display: block; margin-top: 8px; border-radius: 8px; image-rendering: pixelated; }
+.at-find { margin-top: 18px; font-size: .9rem; }
+@media (max-width: 860px) { .at-wrap { grid-template-columns: 1fr; } .at-bar { grid-template-columns: 64px 1fr 36px 70px; } }
+.lab-keys { font-size: .76rem; margin-left: auto; align-self: center; }
+kbd { font: .72rem var(--mono); background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin: 0 1px; color: var(--text); }
+.lab-out .t.sel { outline: 2px solid #fff; border-radius: 3px; }

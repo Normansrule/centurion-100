@@ -49,9 +49,9 @@ Every layer is one slab. **Colour** is the stage (A–D), **shape** is the atten
 
 ### Build progress
 
-<img src="media/3d-progress.png" alt="3D progress board: 9 of 11 milestones done" width="100%">
+<img src="media/3d-progress.png" alt="3D progress board: 10 of 12 milestones done" width="100%">
 
-What exists today: the full architecture, the exact parameter count, tests and CI, both tiny models trained, the in-browser engine and Live lab, the website with its guide, and the v1.0.0 desktop app. Still open: turning on GitHub Pages so the site is live, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
+What exists today: the full architecture, the exact parameter count, tests and CI, both tiny models trained, the in-browser engine and Live lab, the website with its guide, the notebook and head atlas, and the v1.2.0 desktop app. Still open: turning on GitHub Pages so the site is live, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
 
 ---
 
@@ -73,6 +73,8 @@ Then switch mechanisms off: early exit, the verifier rethink and draft-and-corre
 
 Neither tiny model can really add. Centurion-X happened to get this sum right, but it scores 0 of 30 on random two-digit sums, and Centurion-100 scores 2. What the lab shows is that both *know* when they are unsure: the tap confidences drop and the verifier flags the digits.
 
+**Share a run:** *Copy link to this run* puts the model, prompt and every setting in the address, so whoever opens it sees the same experiment run, for example [Centurion-X with early exit off](https://normansrule.github.io/centurion-100/#lab?m=centurion-x-tiny&p=Tokyo%20is%20in&exit=0&ver=1&cor=1&pass=auto&abl=&thr=0.95&t=0&n=40). Keyboard: `/` jumps to the prompt, `g` generates, `s` runs speculative decoding, `c` compares, `←` `→` step the inspector through the characters and `Esc` stops.
+
 ## Think in 3D, and watch it learn
 
 | Real tokens replayed through the tower | The same prompts at three points in training |
@@ -80,6 +82,18 @@ Neither tiny model can really add. Centurion-X happened to get this sum right, b
 | <img src="media/think-3d.png" alt="3D tower replaying a real token: TAP-2 answered at layer 50"> | <img src="media/timeline.png" alt="Training timeline with held-out metrics and samples"> |
 
 On the 3D page, **Think in 3D** runs the model and replays each character through the tower. The wave stops at the tap that answered, real expert picks light up, tap labels show their actual guesses and confidences, and the verifier gem turns red when it is worried. The **Watch it learn** section shows held-out loss, per-tap accuracy and early-exit rates, plus sample outputs at steps 500, 1,000 and 1,700 (and 1,500 for Centurion-X), with Centurion-X's full training-loss curve.
+
+## Head atlas: what every attention head does
+
+<img src="media/atlas.png" alt="Head atlas: 64 attention heads coloured by role, with one head's real attention map" width="100%">
+
+The trained tiny model has 64 softmax-attention heads. The atlas measures where each one looks on held-out text and names it after the place it prefers most compared with chance. Click a head to see its real attention map on a sentence. About one head in five is a **previous-token head**, most of them in the first six layers. Most of the rest are broad mixers. There are no clean induction heads at this size (see [GUIDE.md §3](GUIDE.md#3-three-kinds-of-attention)).
+
+## Hands-on notebook
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Normansrule/centurion-100/blob/main/notebooks/tour.ipynb)
+
+[`notebooks/tour.ipynb`](notebooks/tour.ipynb) runs on a free Colab CPU or in local Jupyter, and needs no training. In nine short sections it generates with coloured exits, plots when the answer appears in the logit lens, reads the taps and verifier, removes layers one at a time, maps expert usage, measures speculative decoding, gives both models an honest exam (capitals 100%, counting 100%, two-digit sums under 10%) and draws the head atlas. The outputs are saved in the file, so it reads well on GitHub too.
 
 ## The guided tour
 
@@ -163,16 +177,24 @@ python -m centurion export checkpoints/Centurion-100-tiny.pt   # refresh the web
 python scripts/make_media.py                               # refresh the README animations
 python -m centurion webexport checkpoints/Centurion-100-tiny.pt --steps 1700   # weights for the in-browser Live lab
 python scripts/make_learn.py                               # GUIDE.md → docs/learn.html (needs `pip install markdown`)
+python scripts/make_heads.py                               # head atlas data → docs/data/heads.js
+python scripts/make_notebook.py                            # rebuild and run notebooks/tour.ipynb
+```
+
+No time to train? The trained weights ship with the website, so `web:` loads them directly:
+
+```bash
+python -m centurion lens web:centurion-x-tiny "Tokyo is in "
 ```
 
 Or from Python:
 
 ```python
-from centurion import CenturionModel, get_config
 from centurion.observe import logit_lens, generate, depth_report
-from centurion.train import load
+from centurion.webexport import load_web       # the trained weights the website ships
+from centurion.train import load               # or your own checkpoint
 
-model = load("checkpoints/Centurion-100-tiny.pt")
+model = load_web("centurion-100-tiny")         # or load("checkpoints/Centurion-100-tiny.pt")
 for row in logit_lens(model, "17 + 25 = "):
     print(row["layer"], row["top"][0])
 print(generate(model, "count: 7 8 9 ")["steps"][:5])   # which tap produced each token
@@ -237,7 +259,9 @@ Download from **[Releases](https://github.com/Normansrule/centurion-100/releases
 | macOS (Apple silicon & Intel) | `Centurion-Explorer-…-mac-universal.dmg` |
 | Linux | `…-linux-x86_64.AppImage` (make executable, run) or `…-linux-amd64.deb` |
 
-The app is the same explorer as the website, fully offline, with keyboard shortcuts (Ctrl/Cmd + 1…9) to jump between sections. Builds are unsigned: on macOS right-click → **Open** the first time; on Windows choose **More info → Run anyway**.
+The app is the same explorer as the website, fully offline, with keyboard shortcuts (Ctrl/Cmd + 1…9) to jump between sections. At start-up it asks GitHub whether a newer release exists and offers to open the download page; it never installs anything by itself (**Help → Check for updates** does the same on demand, and `CENTURION_NO_UPDATE_CHECK=1` turns it off).
+
+The website also works offline once visited: it installs as an app from the browser menu, and the Live lab keeps the model weights cached after the first load. Builds are unsigned: on macOS right-click → **Open** the first time; on Windows choose **More info → Run anyway**.
 
 To build it yourself: `cd app && npm install && npm run dist`. To publish a new release, push a tag (`git tag v1.0.1 && git push --tags`) and the [release workflow](.github/workflows/release.yml) builds all three platforms.
 
@@ -247,7 +271,8 @@ To build it yourself: `cd app && npm install && npm run dist`. To publish a new 
 centurion/        model, losses, training, params, showcase functions, CLI
 configs/          centurion-100.json, centurion-x.json (every hyper-parameter)
 tests/            spec-number checks, param-count == module, causality, loop/exit
-docs/             the website (GitHub Pages), data/traces.json from a real run
+docs/             the website (GitHub Pages), data/traces.json from a real run, sw.js for offline use
+notebooks/        tour.ipynb, the hands-on notebook (scripts/make_notebook.py)
 app/              Electron desktop app (ships docs/ inside)
 media/            README animations: SVGs (scripts/make_media.py), 3D renders (scripts/render_3d.js), screenshots (scripts/render_screens.js)
 logs/             training log of Centurion-X tiny (loss curve on the website)

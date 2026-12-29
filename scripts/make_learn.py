@@ -66,6 +66,9 @@ page = f"""<!DOCTYPE html>
 <title>How Centurion works · a guided tour with worked examples</title>
 <meta name="description" content="Every mechanism of the Centurion-100 transformer explained with real numbers from the trained tiny model.">
 <link rel="icon" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07080d">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="learn">
@@ -104,6 +107,7 @@ page = f"""<!DOCTYPE html>
   }});
 }})();
 </script>
+<script src="assets/pwa.js"></script>
 </body>
 </html>
 """

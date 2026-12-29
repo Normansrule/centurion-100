@@ -6,6 +6,9 @@
 <title>How Centurion works · a guided tour with worked examples</title>
 <meta name="description" content="Every mechanism of the Centurion-100 transformer explained with real numbers from the trained tiny model.">
 <link rel="icon" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07080d">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body class="learn">
@@ -84,6 +87,16 @@ output  = Σ weights_j · v_j
 </ul>
 <p><em>Worked example (one head, three tokens).</em> Suppose the scaled scores for the newest token against tokens 1–3 are (2.0, 0.5, 1.0). Then softmax gives e^2 : e^0.5 : e^1 = 7.39 : 1.65 : 2.72, which normalises to (0.63, 0.14, 0.23). The output is 63% of v₁, 14% of v₂ and 23% of v₃.</p>
 <p><strong>Sliding</strong> layers only allow the last 4,096 positions (64 in the tiny model), plus the registers. <strong>Global</strong> layers allow everything. Sliding layers are cheap and handle local grammar. Global layers handle long-range facts.</p>
+<h3 id="what-the-trained-heads-actually-do">What the trained heads actually do</h3>
+<p>The website's <strong>Head atlas</strong> (and <code>scripts/make_heads.py</code>) measures, for each of the 64 softmax heads in a tiny model, where its attention lands on held-out text. It compares each share with <strong>chance</strong>, meaning what a head that spread its attention evenly over everything it may see would score.</p>
+<p><em>Worked example.</em> In Centurion-100 tiny, layer 2 head 3 puts <strong>77.8%</strong> of its attention on the character just before. An evenly spread head would put only about <strong>3.5%</strong> there on average. So this head prefers the previous character <strong>22× more than chance</strong>: it is a <em>previous-token head</em>. It turns single bytes into pairs, so later layers see "th" or "42" instead of single letters.</p>
+<p>What the atlas finds:</p>
+<ul>
+<li>About one head in five is a previous-token head: 15 in Centurion-100 tiny and 13 in Centurion-X tiny. Most of them sit in the first six layers.</li>
+<li>Most other heads are <strong>broad mixers</strong>: they spread attention over many places.</li>
+<li>The memory registers would get 15% of attention by chance, and the heads give them less (5.4% on average in Centurion-100 tiny, 7.5% in Centurion-X tiny). No head uses them as a pure "attention sink" at this size.</li>
+<li>Large language models are known for <strong>induction heads</strong>, which find the last time the current token appeared and copy what came next. No head here does that more than about 2× chance, so this small, briefly trained model has not formed a clean copy circuit.</li>
+</ul>
 <h3 id="linear-attention-gated-deltanet">Linear attention: gated DeltaNet</h3>
 <p>A DeltaNet layer replaces "look at every past token" with a fixed-size memory matrix S per head (128 × 128). For each new token:</p>
 <pre><code>pred = S · k                        what the memory currently says for this key
@@ -536,5 +549,6 @@ h ← h + inject                                           (text positions only,
   });
 })();
 </script>
+<script src="assets/pwa.js"></script>
 </body>
 </html>

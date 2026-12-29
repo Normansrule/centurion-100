@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Centurion-100 in 3D</title>
 <link rel="icon" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07080d">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="assets/style.css">
 <style>
   html, body { height: 100%; overflow: hidden; }
@@ -103,5 +106,6 @@
   document.getElementById('spin').onclick = function () { spin = !spin; ctl.setAutoRotate(spin); this.textContent = spin ? '⟳ Spin on' : '⟳ Spin off'; };
 })();
 </script>
+<script src="assets/pwa.js"></script>
 </body>
 </html>

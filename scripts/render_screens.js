@@ -24,6 +24,10 @@ const idle = (p) => p.waitForFunction(() => !document.getElementById('lab').clas
   await (await p.$('#labOut')).screenshot({ path: out('lab-compare.png') });
   await p.evaluate(() => document.getElementById('learning').scrollIntoView());
   await (await p.$('#learnTL')).screenshot({ path: out('timeline.png') });
+  await p.evaluate(() => document.getElementById('atlas-s').scrollIntoView());
+  await p.click('.at-cell[data-l="2"][data-h="3"]'); await p.waitForTimeout(300);
+  await p.addStyleTag({ content: 'nav.top{display:none!important}' });
+  await (await p.$('#atlas')).screenshot({ path: out('atlas.png') });
   await p.close();
 
   p = await page(1400, 900);

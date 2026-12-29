@@ -8,6 +8,9 @@
 <meta property="og:title" content="Centurion-100 · a 100-layer transformer you can watch think">
 <meta property="og:description" content="Taps, logit lens, draft-and-correct, MoE routing, adaptive loops and a verifier, animated with real traces.">
 <link rel="icon" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07080d">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -125,6 +128,24 @@
 </section>
 
 <!-- ================= ANATOMY ================= -->
+<section class="s" id="atlas-s">
+  <div class="wrap">
+    <div class="kicker k-c">Head atlas</div>
+    <h2 class="reveal">What all 64 attention heads actually do</h2>
+    <p class="intro reveal">Each square is one attention head in the trained tiny model. We fed it held-out text, measured where each head looks, and named it after the place it prefers most compared with chance. Click a head to see its real attention on <i>"Tokyo is in Japan. So the capital of Japan is Tokyo."</i> Click a colour in the key to filter.</p>
+    <div class="panel reveal" id="atlas">
+      <div class="lab-top"><div class="chips" id="atModels"></div></div>
+      <div class="at-legend" id="atLegend"></div>
+      <div class="at-wrap">
+        <div class="at-grid" id="atGrid"></div>
+        <div class="at-side"><div id="atDetail"></div><canvas id="atHeat" aria-label="Attention map for the selected head"></canvas>
+          <p class="muted" style="font-size:.8rem">Each row is a character reading; each column is a place it can look (the purple <b>r</b> columns are the 4 memory registers). Brighter means more attention.</p></div>
+      </div>
+      <p class="muted at-find"><b>What we found:</b> about one head in five is a <b>previous-token head</b> (15 in Centurion-100, 13 in Centurion-X), and most of them sit in the first six layers. They turn single characters into pairs that later layers can use. Most of the rest are broad mixers. We looked for <b>induction heads</b> (the copy circuit found in large models) and did not find a clear one at this size: no head attends to the copy position more than about twice as often as chance.</p>
+    </div>
+  </div>
+</section>
+
 <section class="s" id="anatomy-s">
   <div class="wrap">
     <div class="kicker k-g">01 · One block, repeated 100 times</div>
@@ -413,6 +434,8 @@ python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</
 <script src="assets/lab.js"></script>
 <script src="data/timeline.js"></script>
 <script src="assets/timeline-ui.js"></script>
+<script src="data/heads.js"></script>
+<script src="assets/heads-ui.js"></script>
 <script>
 // Load the 3D tower (about 600 KB) only when its section comes near the screen.
 (function () {
@@ -441,5 +464,6 @@ python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</
   new IntersectionObserver(function (es, io) { if (es[0].isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '400px' }).observe(stage);
 })();
 </script>
+<script src="assets/pwa.js"></script>
 </body>
 </html>

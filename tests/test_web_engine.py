@@ -63,3 +63,50 @@ def test_js_engine_matches_pytorch(tmp_path, preset):
             assert r["passes"] == oa.loop_passes
             assert np.allclose(r["conf"], [float(c[0, -1]) for c in o1.tap_conf], atol=1e-4)
             assert abs(r["risk"] - float(o1.verifier_risk[0, -1])) < 1e-4
+
+
+@pytest.mark.parametrize("quantize", [False, True])
+def test_load_web_round_trip(tmp_path, quantize):
+    """webexport -> load_web gives back the same model (exactly, or within int8 rounding)."""
+    from centurion.webexport import load_web
+    torch.manual_seed(1)
+    cfg = PRESETS["centurion-x-tiny"]()
+    model = CenturionModel(cfg).eval()
+    ck = tmp_path / "m.pt"
+    save(model, cfg, ck)
+    js = export_web(str(ck), str(tmp_path / "m.js"), quantize=quantize)
+    back = load_web(js)
+    x = torch.tensor([list(b"Tokyo is in Japan.")])
+    with torch.no_grad():
+        a, b = model(x, passes=1).logits, back(x, passes=1).logits
+    if quantize:
+        assert (a.argmax(-1) == b.argmax(-1)).float().mean() > 0.9
+        assert torch.allclose(a, b, atol=0.15)
+    else:
+        assert torch.allclose(a, b, atol=1e-5)
+
+
+def test_shipped_weights_load():
+    """The trained weights the website ships load into PyTorch and still know a fact."""
+    from centurion.observe import generate
+    from centurion.webexport import load_web
+    path = os.path.join(ROOT, "docs", "data", "model-centurion-100-tiny.js")
+    if not os.path.exists(path):
+        pytest.skip("site weights not exported")
+    assert generate(load_web("centurion-100-tiny"), "The capital of France is", 7)["text"].startswith(" Paris")
+
+
+def test_head_atlas_scores():
+    """A head that always looks one step back scores ~100% 'previous' and is named for it."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    from make_heads import KINDS, name_head, scores_for
+    R, S = 4, 30
+    A = torch.zeros(1, R + S, R + S)
+    for i in range(R + S):
+        A[0, i, max(0, i - 1)] = 1.0
+    ids = list(b"abcabcabcabcabcabcabcabcabcabc")
+    sc, ch = scores_for(ids, A, R)
+    s = {k: float(sc[k][0]) for k in KINDS}
+    lift = {k: s[k] / max(1e-6, ch[k]) for k in KINDS}
+    assert s["previous"] > 0.95 and name_head(s, lift) == "previous"

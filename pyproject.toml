@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "centurion"
-version = "1.1.0"
+version = "1.2.0"
 description = "Centurion-100: an educational 100-layer MoE transformer with taps, draft-and-correct, a loop block and a verifier"
 readme = "README.md"
 license = { text = "MIT" }

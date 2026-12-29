@@ -130,6 +130,8 @@ class SoftmaxAttention(nn.Module):
         scores = (q.float() @ k.float().transpose(-1, -2)) * (self.mscale / math.sqrt(Dh))
         scores = scores.masked_fill(~allowed, float("-inf"))
         attn = scores.softmax(-1)                                   # FP32 softmax
+        if getattr(self, "keep_attn", False):                       # head atlas (scripts/make_heads.py)
+            self.last_attn = attn.detach()
         if stats is not None:
             ent = -(attn.clamp_min(1e-12).log() * attn).sum(-1)    # [B, H, S]
             stats["attn_entropy"] = ent[:, :, n_reg:].mean((0, 2)).detach()

@@ -1,7 +1,7 @@
 {
   "name": "centurion-explorer",
   "productName": "Centurion Explorer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Desktop explorer for the Centurion-100 educational transformer: logit lens, taps, draft-and-correct, experts, loop block, verifier.",
   "author": "Centurion-100 contributors",
   "license": "MIT",

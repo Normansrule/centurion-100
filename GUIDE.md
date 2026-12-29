@@ -83,6 +83,20 @@ Centurion adds four refinements:
 
 **Sliding** layers only allow the last 4,096 positions (64 in the tiny model), plus the registers. **Global** layers allow everything. Sliding layers are cheap and handle local grammar. Global layers handle long-range facts.
 
+### What the trained heads actually do
+
+The website's **Head atlas** (and `scripts/make_heads.py`) measures, for each of the 64 softmax heads in a tiny model, where its attention lands on held-out text. It compares each share with **chance**, meaning what a head that spread its attention evenly over everything it may see would score.
+
+*Worked example.* In Centurion-100 tiny, layer 2 head 3 puts **77.8%** of its attention on the character just before. An evenly spread head would put only about **3.5%** there on average. So this head prefers the previous character **22× more than chance**: it is a *previous-token head*. It turns single bytes into pairs, so later layers see "th" or "42" instead of single letters.
+
+What the atlas finds:
+
+- About one head in five is a previous-token head: 15 in Centurion-100 tiny and 13 in Centurion-X tiny. Most of them sit in the first six layers.
+- Most other heads are **broad mixers**: they spread attention over many places.
+- The memory registers would get 15% of attention by chance, and the heads give them less (5.4% on average in Centurion-100 tiny, 7.5% in Centurion-X tiny). No head uses them as a pure "attention sink" at this size.
+- Large language models are known for **induction heads**, which find the last time the current token appeared and copy what came next. No head here does that more than about 2× chance, so this small, briefly trained model has not formed a clean copy circuit.
+
+
 ### Linear attention: gated DeltaNet
 
 A DeltaNet layer replaces "look at every past token" with a fixed-size memory matrix S per head (128 × 128). For each new token:

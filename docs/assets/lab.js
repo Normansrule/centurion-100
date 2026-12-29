@@ -288,6 +288,60 @@
     setRunning(false, 'Same prompt, same settings, both models. Colours show where each character came from.');
   }
 
+  // ------------------------------------------------------------ share links
+  // #lab?m=centurion-x-tiny&p=Tokyo%20is%20in&exit=0&ver=1&cor=1&pass=auto&abl=&thr=0.95&t=0&n=40
+  // opens the lab with exactly these settings and runs the prompt.
+  const KN = { exit: ui.exit, ver: ui.verify, cor: ui.correct, pass: ui.passes, abl: ui.ablate, thr: ui.exitThr, t: ui.temp, n: ui.n };
+  function shareURL() {
+    const q = new URLSearchParams({ m: state.model, p: ui.prompt.value });
+    for (const [k, e] of Object.entries(KN)) q.set(k, e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.value);
+    return location.href.split('#')[0] + '#lab?' + q.toString();
+  }
+  function applyHash() {
+    if (!location.hash.startsWith('#lab?')) return false;
+    const q = new URLSearchParams(location.hash.slice(5));
+    if (MODELS[q.get('m')]) { state.model = q.get('m'); $$('#labModel .chip').forEach((x) => x.classList.toggle('on', x.dataset.model === state.model)); }
+    if (q.has('p')) ui.prompt.value = q.get('p').slice(0, 200);
+    for (const [k, e] of Object.entries(KN)) if (q.has(k)) { if (e.type === 'checkbox') e.checked = q.get(k) === '1'; else e.value = q.get(k); }
+    ui.tempVal.textContent = (+ui.temp.value).toFixed(2); ui.thrVal.textContent = (+ui.exitThr.value).toFixed(2);
+    root.closest('section').scrollIntoView();
+    run();
+    return true;
+  }
+  const shareB = el('button', { className: 'btn', id: 'labShare', textContent: '🔗 Copy link to this run' });
+  shareB.addEventListener('click', async () => {
+    const u = shareURL();
+    try { await navigator.clipboard.writeText(u); shareB.textContent = '✓ Link copied'; }
+    catch (e) { window.prompt('Copy this link:', u); }
+    history.replaceState(null, '', u.slice(u.indexOf('#')));
+    setTimeout(() => (shareB.textContent = '🔗 Copy link to this run'), 1800);
+  });
+  $('.lab-actions', root).append(shareB);
+  window.addEventListener('hashchange', applyHash);
+
+  // ------------------------------------------------------------ keyboard
+  // g generate, s speculative, c compare, Esc stop, left/right step through characters, / focus the prompt
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (e.key === 'Escape' && state.running) { state.stop = true; return; }
+    if (typing) return;
+    const r = root.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;          // only while the lab is on screen
+    const k = e.key;
+    if (k === '/') { e.preventDefault(); ui.prompt.focus(); ui.prompt.select(); }
+    else if (k === 'g') run();
+    else if (k === 's') speculate();
+    else if (k === 'c') compare();
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && state.steps.length) {
+      e.preventDefault();
+      const i = Math.max(0, Math.min(state.steps.length - 1, (state.sel < 0 ? 0 : state.sel) + (k === 'ArrowRight' ? 1 : -1)));
+      inspect(i);
+    }
+  });
+  $('.lab-actions', root).append(el('span', { className: 'lab-keys muted', innerHTML: 'Keys: <kbd>/</kbd> prompt · <kbd>g</kbd> generate · <kbd>s</kbd> speculative · <kbd>c</kbd> compare · <kbd>←</kbd><kbd>→</kbd> step through characters · <kbd>Esc</kbd> stop' }));
+
+  if (applyHash()) return;
   // Warm up the default model when the section comes into view.
   if ('IntersectionObserver' in window) {
     new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); warm().catch(() => {}); } }, { rootMargin: '300px' }).observe(root);

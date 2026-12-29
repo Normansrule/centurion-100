@@ -71,6 +71,11 @@ def cmd_train(a):
 
 
 def _model(path):
+    """A checkpoint path, or `web:centurion-100-tiny` / `web:centurion-x-tiny` for the
+    trained weights that ship with the website (no training needed)."""
+    if path.startswith("web:"):
+        from .webexport import load_web
+        return load_web(path[4:])
     from .train import load
     return load(path)
 
