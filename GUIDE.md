@@ -21,7 +21,8 @@ This guide walks through every mechanism in Centurion-100, the way a teacher wou
 13. [Memory for 262,144 tokens of context](#13-memory-for-262144-tokens-of-context)
 14. [The training recipe](#14-the-training-recipe)
 15. [Centurion-X, compared](#15-centurion-x-compared)
-16. [Things to try](#16-things-to-try)
+16. [The arithmetic lesson](#16-the-arithmetic-lesson)
+17. [Things to try](#17-things-to-try)
 
 ---
 
@@ -305,7 +306,39 @@ Centurion-X keeps the same parameter budget (567.64B, 53.58B active) and changes
 
 At this tiny size the two are close, and that is the honest result: Centurion-X's advantages are about memory and compute at scale, which a 20-layer model can barely show. Two differences stand out, though. Centurion-X opened its correction gates three to five times wider, so it leans much more on its own drafts. Its verifier is also more cautious about arithmetic: it flags "12 + 7 = " as risky, where Centurion-100 did not. Neither model can really add.
 
-## 16. Things to try
+## 16. The arithmetic lesson
+
+The tiny model knows every capital and can count, but before this lesson it got two-digit sums right only about **1 time in 10**. This section shows how we found out why, how three different lessons fixed it, and what the model still cannot do.
+
+### Why it could not add
+
+On 250 sums, the base Centurion-100 tiny got the **first** digit of the answer right 64% of the time but the **last** digit only 12%, barely better than the 10% a guess would get. It had learned roughly how big the answer is ("38 + 47 is eighty-something"), which only needs the two tens digits. It had not learned the last digit, which needs two particular characters, the units digits, combined exactly. Sums were only 1 line in 9 of its corpus, and there are 2,500 possible pairs, so it saw each pair only a few times in all of training.
+
+### Three lessons
+
+We continued training for 1,000 steps (about 40 minutes on one CPU core each) with half of every batch turned into sums, in one of three formats (`python -m centurion train --resume … --arith <format>`):
+
+| Lesson | What the model writes for 38 + 47 | Right on 250 unpractised sums |
+|---|---|---|
+| Before | `38 + 47 = 85.` | 10% |
+| More practice | `38 + 47 = 85.` | 82% |
+| Answer backwards | `rev: 38 + 47 = 58.` | 99% |
+| Show your work | `work: 38 + 47: 8+7=5 c1, 3+4+1=8 = 85.` | **100%** |
+
+One pair in ten (250 pairs) was **held out** of every lesson, so these scores measure adding, not remembering. (One caveat for *More practice*: its format is the same as the original corpus, whose ordinary lines still include about 1 sum in 9. So a held-out pair may have appeared there about once, as it did for the base model, which still scored 10%.) The old skills survived: all four models still get 100% of capitals and counting.
+
+*Why does the format matter so much?* A transformer writes one character at a time, left to right. In the plain format the first thing it must write is the tens digit of the answer, and that depends on whether the units carry, a sum it has not written yet. It has to do the whole calculation silently, in one forward pass, before writing anything. Writing the answer **backwards** puts the units digit first, so each digit only needs digits that are already on the page. **Show your work** goes further: every step is a single-digit fact (8 + 7 = 15, so write 5 and carry 1) that the model can simply look up. The answer at the end is then just a copy. This is the same reason large models do better at maths when they "think step by step".
+
+*Worked example.* For 29 + 16, the show-your-work model writes `9+6=5 c1, 2+1+1=4 = 45.`. Each step reads only two or three characters: 9 and 6 from the question, then 2, 1 and the carry it just wrote.
+
+### Two honest limits
+
+- **Bigger numbers.** On 40 sums using a number from 50 to 99, every model scores **0%**. No lesson ever showed a tens digit above 4, and a 20-layer model trained for an hour learns the sums it was taught, not the rule for any size. It would need lessons with bigger numbers.
+- **Facts it never saw.** Our first exam had a bug. It held out every pair where `(7a + 3b) % 10 == 0`, and that is true exactly when a and b end in the **same digit**: 45 + 45, 12 + 2, 0 + 0 and so on. So no lesson ever showed 5 + 5 or any other doubled digit, and *every* model failed those sums. The show-your-work model confidently wrote `5+5=2 c1`. Careful step-by-step reasoning cannot produce a fact the model was never shown. The fixed exam holds out 250 random pairs instead, and every units-digit combination still appears in the lessons.
+
+Try it: in the Live lab, pick **+ math lesson** and type `work: 38 + 47: ` or `rev: 12 + 9 = `. Then press **Compare** to see the same prompt before and after the lesson.
+
+## 17. Things to try
 
 All of these can be done in the Live lab on the website or in the desktop app, without installing anything.
 

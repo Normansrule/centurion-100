@@ -33,11 +33,14 @@ QUIZ = [
     ("How many parameters does Centurion-100 use for each token?",
      ["567.75 billion", "53.69 billion", "7,168"], 1,
      "Only the shared expert and 8 of 128 routed experts run per layer, plus attention and the rest: 53.69B of 567.75B."),
+    ("Why does writing the answer to 38 + 47 as <code>8+7=5 c1, 3+4+1=8 = 85</code> help a tiny model so much?",
+     ["It makes the model bigger", "Each character then depends only on a single-digit fact and characters already written", "The model has seen these exact sums before"], 1,
+     "Written left to right, the plain answer's first digit depends on a carry the model hasn't computed yet. Showing the work turns one hard jump into a chain of easy lookups (GUIDE §16)."),
 ]
 
 
 def quiz_html():
-    out = ['<section class="quiz" id="quiz"><h2>Check yourself</h2><p>Eight quick questions. Click an answer to see why.</p>']
+    out = ['<section class="quiz" id="quiz"><h2>Check yourself</h2><p>' + f'{len(QUIZ)} quick questions. Click an answer to see why.</p>']
     for i, (q, opts, ok, why) in enumerate(QUIZ):
         out.append(f'<div class="q" data-ok="{ok}"><p><b>{i + 1}.</b> {q}</p><div class="opts">')
         out += [f'<button data-i="{j}">{o}</button>' for j, o in enumerate(opts)]
@@ -102,7 +105,7 @@ page = f"""<!DOCTYPE html>
       q.classList.add('answered'); done++;
       var ok = b.dataset.i === q.dataset.ok; if (ok) right++;
       b.classList.add(ok ? 'right' : 'wrong'); q.querySelector('[data-i="' + q.dataset.ok + '"]').classList.add('right');
-      document.getElementById('quizScore').textContent = right + ' of ' + done + ' right' + (done === 8 ? (right >= 7 ? ' · you could teach this!' : ' · reread the sections you missed') : '');
+      document.getElementById('quizScore').textContent = right + ' of ' + done + ' right' + (done === document.querySelectorAll('.quiz .q').length ? (right >= done - 1 ? ' · you could teach this!' : ' · reread the sections you missed') : '');
     }}; }});
   }});
 }})();

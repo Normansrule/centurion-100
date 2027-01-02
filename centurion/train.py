@@ -84,7 +84,7 @@ def wsd(step, total, warmup, decay_frac=0.2):
 # ----------------------------------------------------------------------
 
 def train(preset="centurion-100-tiny", steps=600, batch=16, seq=128, lr=3e-3, muon_lr=0.02,
-          out="checkpoints", seed=0, log_every=25, ckpt_every=500, threads=None, quiet=False, resume=None):
+          out="checkpoints", seed=0, log_every=25, ckpt_every=500, threads=None, quiet=False, resume=None, arith=None, tag=None):
     torch.manual_seed(seed)
     random.seed(seed)
     if threads:
@@ -97,7 +97,7 @@ def train(preset="centurion-100-tiny", steps=600, batch=16, seq=128, lr=3e-3, mu
         cfg = get_config(preset)
         model = CenturionModel(cfg)
     tok = ByteTokenizer()
-    data = torch.tensor(tok.encode(load_corpus()), dtype=torch.long)
+    data = torch.tensor(tok.encode(load_corpus(arith=arith)), dtype=torch.long)
     muon_p, adam_p = split_params(model)
     opt_m = Muon(muon_p, lr=muon_lr)
     opt_a = torch.optim.AdamW(adam_p, lr=lr, betas=(0.9, 0.95), weight_decay=0.0)
@@ -153,9 +153,9 @@ def train(preset="centurion-100-tiny", steps=600, batch=16, seq=128, lr=3e-3, mu
             print(f"step {step:5d}  loss {terms['total']:.3f}  final {terms['final']:.3f}  {taps}"
                   f"  verifier {terms.get('verifier', 0):.3f}  lr×{f:.2f}  {time.time() - t0:.0f}s", flush=True)
         if (step + 1) % ckpt_every == 0:
-            save(model, cfg, os.path.join(out, f"{cfg.name}-step{step + 1}.pt"))
+            save(model, cfg, os.path.join(out, f"{cfg.name}{'-' + tag if tag else ''}-step{step + 1}.pt"))
 
-    path = os.path.join(out, f"{cfg.name}.pt")
+    path = os.path.join(out, f"{cfg.name}{'-' + tag if tag else ''}.pt")
     save(model, cfg, path)
     if not quiet:
         print(f"saved {path}  (skipped {skipped} NaN steps, {rollbacks} spike rollbacks)")

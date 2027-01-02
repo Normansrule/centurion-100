@@ -13,6 +13,7 @@
   const MODELS = {
     'centurion-100-tiny': { label: 'Centurion-100 tiny', file: 'data/model-centurion-100-tiny.js' },
     'centurion-x-tiny': { label: 'Centurion-X tiny', file: 'data/model-centurion-x-tiny.js' },
+    'centurion-100-tiny-math': { label: 'Centurion-100 tiny + math lesson', file: 'data/model-centurion-100-tiny-math.js' },
   };
   const root = $('#lab');
   if (!root) return;
@@ -43,7 +44,13 @@
     state.model = c.dataset.model; $$('#labModel .chip').forEach((x) => x.classList.toggle('on', x === c));
     warm();
   }));
-  $$('#labPrompts .chip').forEach((c) => c.addEventListener('click', () => { ui.prompt.value = c.dataset.p; run(); }));
+  $$('#labPrompts .chip').forEach((c) => c.addEventListener('click', () => {
+    if (state.running) return;
+    if (c.dataset.model && c.dataset.model !== state.model) {      // some prompts only make sense for one model
+      state.model = c.dataset.model; $$('#labModel .chip').forEach((x) => x.classList.toggle('on', x.dataset.model === state.model));
+    }
+    ui.prompt.value = c.dataset.p; run();
+  }));
   ui.temp.addEventListener('input', () => { ui.tempVal.textContent = (+ui.temp.value).toFixed(2); });
   ui.exitThr.addEventListener('input', () => { ui.thrVal.textContent = (+ui.exitThr.value).toFixed(2); });
   ui.go.addEventListener('click', () => run());
@@ -257,7 +264,10 @@
     const prompt = ui.prompt.value || ' ';
     setRunning(true, 'Loading both models…');
     let ms;
-    try { ms = await Promise.all(Object.keys(MODELS).map(loadModel)); } catch (e) { setRunning(false, 'Compare needs both models: ' + e.message); return; }
+    // the math model is compared with itself before the lesson; otherwise Centurion-100 vs Centurion-X
+    const mathPair = state.model === 'centurion-100-tiny-math';
+    const pair = mathPair ? ['centurion-100-tiny', 'centurion-100-tiny-math'] : ['centurion-100-tiny', 'centurion-x-tiny'];
+    try { ms = await Promise.all(pair.map(loadModel)); } catch (e) { setRunning(false, 'Compare needs both models: ' + e.message); return; }
     ui.out.innerHTML = ''; ui.insp.innerHTML = ''; ui.stats.innerHTML = '';
     const cols = ms.map((m, k) => {
       const col = el('div', { className: 'lab-cmpcol' }, [el('h4', { textContent: MODELS[m.name].label }), el('div', { className: 'lab-cmptext' }, [el('span', { className: 'lab-prompt', textContent: prompt })]), el('div', { className: 'lab-cmpstats' })]);
@@ -279,6 +289,12 @@
       [[`${(m.params / 1e6).toFixed(1)}M`, 'parameters'], [`${m.cfg.n_experts} × top-${m.cfg.top_k}`, 'experts'], [pct(Math.max(0, 1 - layers / (n * m.cfg.n_layers))), 'layers skipped'], [(1000 * n / msum).toFixed(1), 'tokens / s here']]
         .forEach(([b, s]) => st.append(el('div', { className: 'lab-stat' }, [el('b', { textContent: b }), el('span', { textContent: s })])));
       if (state.stop) break;
+    }
+    if (mathPair) {
+      ui.insp.append(el('div', { className: 'lab-card' }, [el('h4', { textContent: 'Same model, before and after the lesson' }), el('p', { innerHTML:
+        'Both columns are the same 20-layer network. The right one had an extra arithmetic lesson (see <a href="#arith-s">The arithmetic lesson</a>). Try a format it learned: <code>work: 38 + 47: </code> or <code>rev: 38 + 47 = </code>.' })]));
+      setRunning(false, 'Same prompt, before and after the arithmetic lesson.');
+      return;
     }
     ui.insp.append(el('div', { className: 'lab-card' }, [el('h4', { textContent: 'What is different inside' }), el('ul', { innerHTML:
       '<li><b>Centurion-X</b> has twice as many, half-size experts and picks 4 instead of 2, so each token gets a finer-grained mix.</li>' +

@@ -28,6 +28,8 @@ const idle = (p) => p.waitForFunction(() => !document.getElementById('lab').clas
   await p.click('.at-cell[data-l="2"][data-h="3"]'); await p.waitForTimeout(300);
   await p.addStyleTag({ content: 'nav.top{display:none!important}' });
   await (await p.$('#atlas')).screenshot({ path: out('atlas.png') });
+  await p.evaluate(() => document.getElementById('arith-s').scrollIntoView());
+  await (await p.$('#arith-s .wrap')).screenshot({ path: out('arith.png') });
   await p.close();
 
   p = await page(1400, 900);

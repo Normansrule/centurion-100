@@ -132,6 +132,17 @@ for ax, (name, a) in zip(axes, H.items()):
 from matplotlib.patches import Patch
 fig.legend(handles=[Patch(color=c, label=k) for k, c in ROLE.items() if any(r for a in H.values() for r in [a['roles'][k]])], loc='lower center', ncol=4, fontsize=8)
 plt.tight_layout(rect=(0, 0.08, 1, 1)); plt.show()"""),
+    md("## 10 · The arithmetic lesson\n\nSection 8 showed the models can't add. `centurion-100-tiny-math` is the same network after a 1,000-step lesson in which it writes out the column addition. None of these sums were in the lesson (see `centurion.corpus.held_out`)."),
+    code("""from centurion.corpus import held_out, sum_prompt
+math = load_web('centurion-100-tiny-math')
+test = [(a, b) for a in range(50) for b in range(50) if held_out(a, b)][::25]
+for a, b in test[:6]:
+    r = observe.generate(math, sum_prompt(a, b, 'work'), 26)
+    print(f"{a} + {b}:  {r['text'].splitlines()[0]}")
+ok = sum(observe.generate(math, sum_prompt(a, b, 'work'), 26)['text'].split('.')[0].split('=')[-1].strip() == str(a + b) for a, b in test)
+print(f"\\n{ok} of {len(test)} unpractised sums right. Before the lesson: about 1 in 10.")
+print('And beyond what it was taught:', observe.generate(math, sum_prompt(73, 58, 'work'), 26)['text'].splitlines()[0], '(73 + 58 = 131)')"""),
+    md("Every step is a single-digit fact, and the final answer is a copy. But look at the last line: it never saw a tens digit above 4, and it cannot invent the rule for bigger numbers. GUIDE.md §16 explains both results.\n\n**Try:** `observe.generate(math, 'rev: 38 + 47 = ', 4)`. The backwards format was not this model's lesson, so see what happens."),
     md("""## Where next
 
 * The **Live lab** on the website does all of this interactively, in your browser.

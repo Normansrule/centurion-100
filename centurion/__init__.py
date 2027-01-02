@@ -6,4 +6,4 @@ from .tokenizer import ByteTokenizer
 
 __all__ = ["CenturionConfig", "centurion_100", "centurion_x", "tiny", "get_config", "PRESETS",
            "CenturionModel", "CenturionOutput", "centurion_loss", "ByteTokenizer"]
-__version__ = "1.2.0"
+__version__ = "1.3.0"

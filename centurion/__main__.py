@@ -67,7 +67,8 @@ def cmd_info(a):
 
 def cmd_train(a):
     from .train import train
-    train(preset=a.preset, steps=a.steps, batch=a.batch, seq=a.seq, out=a.out, resume=a.resume)
+    train(preset=a.preset, steps=a.steps, batch=a.batch, seq=a.seq, out=a.out, resume=a.resume,
+          arith=a.arith, tag=a.tag, threads=a.threads)
 
 
 def _model(path):
@@ -131,7 +132,7 @@ def cmd_export(a):
 
 def cmd_webexport(a):
     from .webexport import export_web
-    path = export_web(a.ckpt, a.out, a.steps)
+    path = export_web(a.ckpt, a.out, a.steps, key=a.key)
     print(f"wrote {path} ({os.path.getsize(path) / 1e6:.1f} MB)")
 
 
@@ -143,7 +144,11 @@ def main(argv=None):
     s = sub.add_parser("train"); s.add_argument("--preset", default="centurion-100-tiny", choices=sorted(PRESETS))
     s.add_argument("--steps", type=int, default=600); s.add_argument("--batch", type=int, default=16)
     s.add_argument("--seq", type=int, default=96); s.add_argument("--out", default="checkpoints")
-    s.add_argument("--resume", default=None, help="continue training from a checkpoint"); s.set_defaults(f=cmd_train)
+    s.add_argument("--resume", default=None, help="continue training from a checkpoint")
+    s.add_argument("--arith", default=None, choices=["plain", "reversed", "work"],
+                   help="arithmetic lesson: half the lines become sums in this format (see centurion/corpus.py)")
+    s.add_argument("--tag", default=None, help="suffix for the saved checkpoint name")
+    s.add_argument("--threads", type=int, default=None); s.set_defaults(f=cmd_train)
     for name, fn in (("lens", cmd_lens), ("report", cmd_report), ("generate", cmd_generate),
                      ("speculate", cmd_speculate), ("ablate", cmd_ablate)):
         s = sub.add_parser(name); s.add_argument("ckpt"); s.add_argument("text")
@@ -152,6 +157,7 @@ def main(argv=None):
     s = sub.add_parser("export"); s.add_argument("ckpt"); s.add_argument("--out", default="docs/data/traces.json"); s.set_defaults(f=cmd_export)
     s = sub.add_parser("webexport", help="write the weights as docs/data/model-<name>.js for the in-browser lab")
     s.add_argument("ckpt"); s.add_argument("--out", default=None); s.add_argument("--steps", type=int, default=None)
+    s.add_argument("--key", default=None, help="name the site loads it by, e.g. centurion-100-tiny-math")
     s.set_defaults(f=cmd_webexport)
     a = p.parse_args(argv)
     a.f(a)

@@ -72,7 +72,7 @@
     <p class="intro reveal">This is the trained tiny Centurion (20 layers, 9.8M parameters, trained on a small synthetic corpus of facts, sums and lists), running <b>inside this page</b> with no server. Every coloured character can be clicked: you'll see which tap answered it, how sure each tap was, the guess after every layer, which experts fired, where attention looked, how many loop passes ran and what the verifier thought. Then switch mechanisms off and see what breaks.</p>
     <div class="panel lab reveal">
       <div class="lab-top">
-        <div class="chips" id="labModel"><button class="chip on" data-model="centurion-100-tiny">Centurion-100 tiny</button><button class="chip" data-model="centurion-x-tiny">Centurion-X tiny</button></div>
+        <div class="chips" id="labModel"><button class="chip on" data-model="centurion-100-tiny">Centurion-100 tiny</button><button class="chip" data-model="centurion-x-tiny">Centurion-X tiny</button><button class="chip" data-model="centurion-100-tiny-math">+ math lesson</button></div>
         <div class="chips" id="labPrompts">
           <button class="chip" data-p="The capital of France is">capitals</button>
           <button class="chip" data-p="Tokyo is in">two-step fact</button>
@@ -82,6 +82,7 @@
           <button class="chip" data-p="The cow says">animals</button>
           <button class="chip" data-p="12 + 7 = ">addition (hard)</button>
           <button class="chip" data-p="The verifier">about itself</button>
+          <button class="chip" data-p="work: 38 + 47: " data-model="centurion-100-tiny-math">show your work (math model)</button>
         </div>
       </div>
       <div class="lab-input">
@@ -128,6 +129,17 @@
 </section>
 
 <!-- ================= ANATOMY ================= -->
+<section class="s" id="arith-s">
+  <div class="wrap">
+    <div class="kicker k-d">The arithmetic lesson</div>
+    <h2 class="reveal">Can a 10-million-parameter model learn to add?</h2>
+    <p class="intro reveal">The tiny model knows its capitals and can count, but it gets two-digit sums right only about 1 time in 10. We looked inside to see why, then gave it an arithmetic lesson in three different formats. One sum in ten was kept out of the lesson, so the exam below only uses sums the model has <b>never practised</b>.</p>
+    <div class="ar-diag reveal" id="arDiag"></div>
+    <div class="panel reveal" id="arith"><div class="ar-cards" id="arCards"></div></div>
+    <p class="muted reveal at-find" id="arFind"></p>
+  </div>
+</section>
+
 <section class="s" id="atlas-s">
   <div class="wrap">
     <div class="kicker k-c">Head atlas</div>
@@ -434,6 +446,8 @@ python -m centurion generate checkpoints/Centurion-100-tiny.pt "count: 41 42 "</
 <script src="assets/lab.js"></script>
 <script src="data/timeline.js"></script>
 <script src="assets/timeline-ui.js"></script>
+<script src="data/arith.js"></script>
+<script src="assets/arith-ui.js"></script>
 <script src="data/heads.js"></script>
 <script src="assets/heads-ui.js"></script>
 <script>

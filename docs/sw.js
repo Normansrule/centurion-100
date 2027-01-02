@@ -4,13 +4,13 @@
  *   - code, styles and small data: cached on install, refreshed in the background
  *   - the ~14 MB model weights: cached the first time the Live lab loads them, then served from cache
  * Bump VERSION when the list below changes. */
-const VERSION = 'centurion-v1.2.0';
+const VERSION = 'centurion-v1.3.0';
 const SHELL = [
   './', 'index.html', '3d.html', 'learn.html', 'manifest.webmanifest',
   'assets/style.css', 'assets/app.js', 'assets/calc.js', 'assets/engine.js', 'assets/lab.js',
   'assets/timeline-ui.js', 'assets/heads-ui.js', 'assets/tower3d.js', 'assets/pwa.js',
   'assets/logo.svg', 'assets/icon-192.png', 'assets/icon-512.png',
-  'data/traces.js', 'data/timeline.js', 'data/heads.js',
+  'data/traces.js', 'data/timeline.js', 'data/heads.js', 'data/arith.js', 'assets/arith-ui.js',
 ];
 
 self.addEventListener('install', (e) => {

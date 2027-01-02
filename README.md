@@ -49,9 +49,9 @@ Every layer is one slab. **Colour** is the stage (A–D), **shape** is the atten
 
 ### Build progress
 
-<img src="media/3d-progress.png" alt="3D progress board: 10 of 12 milestones done" width="100%">
+<img src="media/3d-progress.png" alt="3D progress board: 11 of 13 milestones done" width="100%">
 
-What exists today: the full architecture, the exact parameter count, tests and CI, both tiny models trained, the in-browser engine and Live lab, the website with its guide, the notebook and head atlas, and the v1.2.0 desktop app. Still open: turning on GitHub Pages so the site is live, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
+What exists today: the full architecture, the exact parameter count, tests and CI, both tiny models trained, the in-browser engine and Live lab, the website with its guide, the notebook and head atlas, a model that learned to add, and the v1.3.0 desktop app. Still open: turning on GitHub Pages so the site is live, and full-scale training (which needs a GPU cluster). The milestone list lives in [`web3d/src/tower3d.js`](web3d/src/tower3d.js); re-render with `node scripts/render_3d.js`.
 
 ---
 
@@ -83,6 +83,26 @@ Neither tiny model can really add. Centurion-X happened to get this sum right, b
 
 On the 3D page, **Think in 3D** runs the model and replays each character through the tower. The wave stops at the tap that answered, real expert picks light up, tap labels show their actual guesses and confidences, and the verifier gem turns red when it is worried. The **Watch it learn** section shows held-out loss, per-tap accuracy and early-exit rates, plus sample outputs at steps 500, 1,000 and 1,700 (and 1,500 for Centurion-X), with Centurion-X's full training-loss curve.
 
+## The arithmetic lesson: teaching a 10M model to add
+
+<img src="media/arith.png" alt="The arithmetic lesson: 10% before, 82% with more practice, 99% answering backwards, 100% showing its work" width="100%">
+
+Before this lesson, the tiny model got two-digit sums right about 1 time in 10. Looking inside showed why: it got the *first* digit right 64% of the time but the *last* digit only 12%, about what guessing gives. We continued training with half of each batch turned into sums, in three formats, and kept 250 pairs out of every lesson for the exam:
+
+| Lesson | The model writes | Right on 250 unpractised sums |
+|---|---|---|
+| Before | `38 + 47 = 85.` | 10% |
+| More practice | `38 + 47 = 85.` | 82% |
+| Answer backwards | `rev: 38 + 47 = 58.` | 99% |
+| Show your work | `work: 38 + 47: 8+7=5 c1, 3+4+1=8 = 85.` | **100%** |
+
+All four still get 100% on capitals and counting. The format matters as much as the practice: writing the work down turns one hard silent calculation into a chain of single-digit lookups. Two honest limits: none of them can add numbers from 50 to 99, which no lesson showed them. And our first exam accidentally hid every doubled digit such as 5 + 5, and then *every* format failed those sums. [GUIDE.md §16](GUIDE.md#16-the-arithmetic-lesson) has the full story. The show-your-work model is in the Live lab as **+ math lesson**.
+
+```bash
+python -m centurion train --resume checkpoints/Centurion-100-tiny.pt --arith work --steps 1000 --tag arith-work
+python scripts/make_arith.py      # exam of all variants -> docs/data/arith.js
+```
+
 ## Head atlas: what every attention head does
 
 <img src="media/atlas.png" alt="Head atlas: 64 attention heads coloured by role, with one head's real attention map" width="100%">
@@ -93,11 +113,11 @@ The trained tiny model has 64 softmax-attention heads. The atlas measures where 
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Normansrule/centurion-100/blob/main/notebooks/tour.ipynb)
 
-[`notebooks/tour.ipynb`](notebooks/tour.ipynb) runs on a free Colab CPU or in local Jupyter, and needs no training. In nine short sections it generates with coloured exits, plots when the answer appears in the logit lens, reads the taps and verifier, removes layers one at a time, maps expert usage, measures speculative decoding, gives both models an honest exam (capitals 100%, counting 100%, two-digit sums under 10%) and draws the head atlas. The outputs are saved in the file, so it reads well on GitHub too.
+[`notebooks/tour.ipynb`](notebooks/tour.ipynb) runs on a free Colab CPU or in local Jupyter, and needs no training. In ten short sections it generates with coloured exits, plots when the answer appears in the logit lens, reads the taps and verifier, removes layers one at a time, maps expert usage, measures speculative decoding, gives both models an honest exam (capitals 100%, counting 100%, two-digit sums under 10%) draws the head atlas and puts the math-lesson model through the same exam. The outputs are saved in the file, so it reads well on GitHub too.
 
 ## The guided tour
 
-[**GUIDE.md**](GUIDE.md), also on the website as [Learn](https://normansrule.github.io/centurion-100/learn.html), explains every mechanism in 16 sections, with the maths and **worked examples using real numbers** from the trained model. It covers RMSNorm by hand, the delta rule on a 2-D memory, a router choosing experts, a logit-lens table for "Tokyo is in", the verifier catching a wrong sum, the parameter budget digit by digit, and the KV cache for 262k tokens. It ends with exercises and an 8-question quiz.
+[**GUIDE.md**](GUIDE.md), also on the website as [Learn](https://normansrule.github.io/centurion-100/learn.html), explains every mechanism in 17 sections, with the maths and **worked examples using real numbers** from the trained model. It covers RMSNorm by hand, the delta rule on a 2-D memory, a router choosing experts, a logit-lens table for "Tokyo is in", the verifier catching a wrong sum, the parameter budget digit by digit, and the KV cache for 262k tokens. It ends with the arithmetic lesson, exercises and a 9-question quiz.
 
 <img src="media/learn.png" alt="The Learn page" width="100%">
 
